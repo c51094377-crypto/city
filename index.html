@@ -3,49 +3,43 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hyper-Realistic Procedural Port City | WebGL Shader Demo</title>
+  <title>Real-time 3D Japanese Archipelago - GLSL Shader Terrain</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      user-select: none;
-    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
     body, html {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #05080f;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #02060d;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       color: #e2e8f0;
     }
     #canvas-container {
       width: 100%;
       height: 100%;
-      display: block;
+      position: relative;
     }
-    #ui-panel {
+    #ui-overlay {
       position: absolute;
-      top: 20px;
-      left: 20px;
-      background: rgba(10, 15, 28, 0.72);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 12px;
-      padding: 18px 20px;
-      width: 310px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-      z-index: 10;
+      top: 16px;
+      left: 16px;
+      background: rgba(10, 18, 30, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      padding: 16px 20px;
+      max-width: 340px;
+      pointer-events: auto;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
     }
-    #ui-panel h1 {
-      font-size: 15px;
+    h1 {
+      font-size: 16px;
       font-weight: 700;
       letter-spacing: 0.04em;
-      color: #ffffff;
       margin-bottom: 4px;
+      color: #f8fafc;
     }
-    #ui-panel p.subtitle {
+    p.subtitle {
       font-size: 11px;
       color: #94a3b8;
       margin-bottom: 14px;
@@ -58,68 +52,54 @@
       display: flex;
       justify-content: space-between;
       font-size: 12px;
+      margin-bottom: 4px;
       color: #cbd5e1;
-      margin-bottom: 6px;
     }
-    .control-group input[type="range"] {
+    input[type="range"] {
       width: 100%;
       accent-color: #38bdf8;
       cursor: pointer;
     }
-    .btn-row {
+    .preset-buttons {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 6px;
-      margin-top: 8px;
+      margin-top: 10px;
     }
     button {
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #f8fafc;
-      padding: 7px 6px;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #e0f2fe;
+      padding: 6px 8px;
       border-radius: 6px;
       font-size: 11px;
-      font-weight: 600;
       cursor: pointer;
-      transition: all 0.2s ease;
+      transition: all 0.2s;
     }
     button:hover {
-      background: rgba(56, 189, 248, 0.25);
-      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.35);
     }
-    button.active {
-      background: #0284c7;
-      border-color: #38bdf8;
-    }
-    #stats {
-      margin-top: 12px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    #loading-status {
+      margin-top: 10px;
       font-size: 11px;
-      color: #64748b;
-      display: flex;
-      justify-content: space-between;
+      color: #38bdf8;
     }
-    #controls-hint {
+    .credit {
       position: absolute;
-      bottom: 18px;
-      right: 20px;
-      background: rgba(10, 15, 28, 0.65);
-      backdrop-filter: blur(8px);
-      padding: 8px 14px;
-      border-radius: 8px;
+      bottom: 10px;
+      right: 14px;
       font-size: 11px;
-      color: #94a3b8;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      pointer-events: none;
+      color: rgba(255, 255, 255, 0.5);
+      pointer-events: auto;
     }
+    .credit a { color: rgba(255, 255, 255, 0.75); text-decoration: none; }
   </style>
-  <!-- Import Map for Three.js ES Modules (Works directly in Browser & GitHub Pages) -->
+  <!-- Import Maps for Three.js via CDN (No Build Tools Required) -->
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.165.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.165.0/examples/jsm/"
+        "three": "https://unpkg.com/three@0.168.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.168.0/examples/jsm/"
       }
     }
   </script>
@@ -127,118 +107,199 @@
 <body>
   <div id="canvas-container"></div>
 
-  <div id="ui-panel">
-    <h1>HARBOR METROPOLIS 3D</h1>
-    <p class="subtitle">100% Procedural GLSL Shader Port City</p>
+  <div id="ui-overlay">
+    <h1>日本列島 3D 地形シェーダー</h1>
+    <p class="subtitle">国土地理院 標高DEMタイル + カスタムGLSL大気・海洋・地形シェーダーによるリアルタイムレンダリング</p>
 
     <div class="control-group">
-      <label>
-        <span>時間帯 (Time of Day)</span>
-        <span id="time-display">17:30</span>
-      </label>
-      <input type="range" id="time-slider" min="0" max="24" step="0.05" value="17.5" />
-      <div class="btn-row">
-        <button data-time="13.0">昼間 (Day)</button>
-        <button data-time="17.8" class="active">夕暮れ (Sunset)</button>
-        <button data-time="21.5">夜景 (Night)</button>
-      </div>
+      <label><span>太陽高度 (時間帯)</span><span id="sun-val">15° (夕方)</span></label>
+      <input type="range" id="sun-elevation" min="-5" max="85" value="16" step="1">
     </div>
 
     <div class="control-group">
-      <label>
-        <span>波の強さ (Ocean Swell)</span>
-        <span id="wave-display">1.0x</span>
-      </label>
-      <input type="range" id="wave-slider" min="0.2" max="2.5" step="0.1" value="1.0" />
+      <label><span>標高強調倍率 (Exaggeration)</span><span id="exag-val">18.0x</span></label>
+      <input type="range" id="height-exag" min="1" max="40" value="18" step="0.5">
     </div>
 
     <div class="control-group">
-      <label>
-        <span>大気フォグ密度 (Atmospheric Haze)</span>
-        <span id="fog-display">Normal</span>
-      </label>
-      <input type="range" id="fog-slider" min="0.0005" max="0.0045" step="0.0002" value="0.0016" />
+      <label><span>積雪ライン (Snow Line)</span><span id="snow-val">1,900m</span></label>
+      <input type="range" id="snow-line" min="500" max="3800" value="1900" step="50">
     </div>
 
-    <div id="stats">
-      <span id="fps-counter">FPS: 60</span>
-      <span>Zero-Asset WebGL2</span>
+    <div class="preset-buttons">
+      <button data-cam="japan">日本列島 全景</button>
+      <button data-cam="fuji">富士山・日本アルプス</button>
+      <button data-cam="hokkaido">北海道・知床</button>
+      <button data-cam="kyushu">九州・瀬戸内海</button>
     </div>
+
+    <div id="loading-status">標高DEMデータを取得中...</div>
   </div>
 
-  <div id="controls-hint">
-    左ドラッグ: 回転 / 右ドラッグ: 平行移動 / ホイール: ズーム
+  <div class="credit">
+    Elevation Data: <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院 (GSI Japan DEM)</a>
   </div>
 
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
     // =========================================================================
-    // 1. 基本セットアップ (Renderer, Scene, Camera, Post-Processing)
+    // 1. シーン・カメラ・レンダラー初期設定
     // =========================================================================
     const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 2000);
+    camera.position.set(18, 42, 55);
+
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
-    const scene = new THREE.Scene();
-    const fogColor = new THREE.Color(0x1a2639);
-    scene.fog = new THREE.FogExp2(fogColor, 0.0016);
-
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 2500);
-    camera.position.set(170, 85, 210);
-
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 22, -20);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
-    controls.maxPolarAngle = Math.PI * 0.485; // 水面下に潜らないように制限
-    controls.minDistance = 30;
-    controls.maxDistance = 650;
+    controls.maxPolarAngle = Math.PI * 0.485; // 地面の下に潜らないよう制限
+    controls.minDistance = 4;
+    controls.maxDistance = 160;
+    controls.target.set(0, 0, 2);
 
-    // ブルーム（夜景のネオンや太陽の輝きをリアルに滲ませるポストプロセス）
-    const renderScene = new RenderPass(scene, camera);
-    const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.55,  // strength
-      0.65,  // radius
-      0.82   // threshold
+    // =========================================================================
+    // 2. 国土地理院 標高タイル (DEM) の取得と高精細ハイトマップ合成
+    // =========================================================================
+    // Zoom 6 のタイル範囲で日本列島全域 (北海道〜九州・南西諸島北部) をカバー
+    // X: 54..58 (5タイル), Y: 22..26 (5タイル) => 1280 x 1280 px の実標高データ
+    const ZOOM = 6;
+    const TILE_X_MIN = 54, TILE_X_MAX = 58;
+    const TILE_Y_MIN = 22, TILE_Y_MAX = 26;
+    const COLS = TILE_X_MAX - TILE_X_MIN + 1;
+    const ROWS = TILE_Y_MAX - TILE_Y_MIN + 1;
+    const TILE_SIZE = 256;
+
+    const widthPx = COLS * TILE_SIZE;
+    const heightPx = ROWS * TILE_SIZE;
+
+    // 標高値(メートル)を格納する Float32Array とテクスチャ生成
+    const elevationData = new Float32Array(widthPx * heightPx);
+    const heightTexture = new THREE.DataTexture(
+      elevationData,
+      widthPx,
+      heightPx,
+      THREE.RedFormat,
+      THREE.FloatType
     );
-    const composer = new EffectComposer(renderer);
-    composer.addPass(renderScene);
-    composer.addPass(bloomPass);
+    heightTexture.minFilter = THREE.LinearFilter;
+    heightTexture.magFilter = THREE.LinearFilter;
+    heightTexture.wrapS = THREE.ClampToEdgeWrapping;
+    heightTexture.wrapT = THREE.ClampToEdgeWrapping;
+
+    async function loadGSIElevationTiles() {
+      const statusEl = document.getElementById('loading-status');
+      let loadedCount = 0;
+      const totalTiles = COLS * ROWS;
+
+      const promises = [];
+
+      for (let ty = TILE_Y_MIN; ty <= TILE_Y_MAX; ty++) {
+        for (let tx = TILE_X_MIN; tx <= TILE_X_MAX; tx++) {
+          const url = `https://cyberjapandata.gsi.go.jp/xyz/dem_png/${ZOOM}/${tx}/${ty}.png`;
+          const p = fetch(url)
+            .then(res => {
+              if (!res.ok) throw new Error('Tile not found');
+              return res.blob();
+            })
+            .then(blob => createImageBitmap(blob))
+            .then(bitmap => {
+              const canvas = document.createElement('canvas');
+              canvas.width = TILE_SIZE;
+              canvas.height = TILE_SIZE;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(bitmap, 0, 0);
+              const imgData = ctx.getImageData(0, 0, TILE_SIZE, TILE_SIZE).data;
+
+              const offsetX = (tx - TILE_X_MIN) * TILE_SIZE;
+              const offsetY = (ty - TILE_Y_MIN) * TILE_SIZE;
+
+              for (let y = 0; y < TILE_SIZE; y++) {
+                for (let x = 0; x < TILE_SIZE; x++) {
+                  const idx = (y * TILE_SIZE + x) * 4;
+                  const r = imgData[idx];
+                  const g = imgData[idx + 1];
+                  const b = imgData[idx + 2];
+
+                  // 国土地理院 標高PNG仕様に基づくデコード式
+                  // x = 2^16 * R + 2^8 * G + B
+                  // 無効値 (海域): (128, 0, 0) => x = 8388608
+                  let h = 0.0;
+                  const xVal = (r << 16) + (g << 8) + b;
+                  if (xVal === 8388608) {
+                    h = -15.0; // 海域（海岸線のエッジを滑らかにするためマイナス値に設定）
+                  } else if (xVal < 8388608) {
+                    h = xVal * 0.01;
+                  } else {
+                    h = (xVal - 16777216) * 0.01;
+                  }
+
+                  // DataTextureはY軸が下から上のため反転して格納
+                  const destY = (heightPx - 1) - (offsetY + y);
+                  const destX = offsetX + x;
+                  elevationData[destY * widthPx + destX] = h;
+                }
+              }
+              loadedCount++;
+              statusEl.textContent = `標高DEMタイル読込中... (${loadedCount}/${totalTiles})`;
+            })
+            .catch(() => {
+              // 海洋タイル等で404が返る場合はすべて海域(-15m)として処理
+              const offsetX = (tx - TILE_X_MIN) * TILE_SIZE;
+              const offsetY = (ty - TILE_Y_MIN) * TILE_SIZE;
+              for (let y = 0; y < TILE_SIZE; y++) {
+                for (let x = 0; x < TILE_SIZE; x++) {
+                  const destY = (heightPx - 1) - (offsetY + y);
+                  const destX = offsetX + x;
+                  elevationData[destY * widthPx + destX] = -15.0;
+                }
+              }
+              loadedCount++;
+            });
+
+          promises.push(p);
+        }
+      }
+
+      await Promise.all(promises);
+      heightTexture.needsUpdate = true;
+      statusEl.textContent = '実標高DEMデータ適用完了 (GSI Zoom 6 / 1280×1280)';
+      setTimeout(() => { statusEl.style.color = '#4ade80'; }, 300);
+    }
 
     // =========================================================================
-    // 2. 共有ユニフォーム (時間・太陽位置・波パラメータを全シェーダーで同期)
+    // 3. 共有ユニフォーム変数
     // =========================================================================
-    const sharedUniforms = {
-      uTime: { value: 0 },
-      uSunDir: { value: new THREE.Vector3(0.5, 0.2, -0.8).normalize() },
-      uSunColor: { value: new THREE.Color(0xff9e5e) },
-      uSkyTopColor: { value: new THREE.Color(0x1e3c72) },
-      uSkyHorizonColor: { value: new THREE.Color(0xff7e5f) },
-      uNightFactor: { value: 0.2 },
-      uWaveAmp: { value: 1.0 }
+    const uniforms = {
+      uHeightMap: { value: heightTexture },
+      uTexelSize: { value: new THREE.Vector2(1.0 / widthPx, 1.0 / heightPx) },
+      uExaggeration: { value: 18.0 },
+      uSnowLine: { value: 1900.0 },
+      uSunDir: { value: new THREE.Vector3(0.6, 0.28, -0.7).normalize() },
+      uTime: { value: 0.0 }
     };
 
     // =========================================================================
-    // 3. カスタム大気スカイドームシェーダー (物理風の光散乱と太陽・星空)
+    // 4. 大気散乱スカイドームシェーダー (Rayleigh / Mie Scattering 近似)
     // =========================================================================
-    const skyGeo = new THREE.SphereGeometry(1400, 32, 24);
+    const skyGeo = new THREE.SphereGeometry(600, 48, 32);
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
-      uniforms: sharedUniforms,
-      vertexShader: `
+      uniforms: {
+        uSunDir: uniforms.uSunDir
+      },
+      vertexShader: /* glsl */`
         varying vec3 vWorldPos;
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
@@ -246,844 +307,353 @@
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
-      fragmentShader: `
-        uniform vec3 uSunDir;
-        uniform vec3 uSunColor;
-        uniform vec3 uSkyTopColor;
-        uniform vec3 uSkyHorizonColor;
-        uniform float uNightFactor;
-        uniform float uTime;
+      fragmentShader: /* glsl */`
         varying vec3 vWorldPos;
-
-        float hash(vec3 p) {
-          p = fract(p * 0.3183099 + 0.1);
-          p *= 17.0;
-          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-        }
+        uniform vec3 uSunDir;
 
         void main() {
           vec3 dir = normalize(vWorldPos);
-          float h = clamp(dir.y, 0.0, 1.0);
-
-          // 空の基本グラデーション
-          vec3 sky = mix(uSkyHorizonColor, uSkyTopColor, pow(h, 0.55));
-
-          // 太陽のミー散乱（太陽周辺の強い輝き）
+          float elevation = max(dir.y, 0.0);
           float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-          float sunHalo = pow(sunDot, 12.0) * 0.45 + pow(sunDot, 120.0) * 1.2;
-          float sunDisk = smoothstep(0.9985, 0.9996, sunDot) * 4.0;
-          sky += uSunColor * (sunHalo + sunDisk) * (1.0 - uNightFactor * 0.85);
 
-          // 夜間の星空プロシージャル生成
-          if (uNightFactor > 0.1 && dir.y > 0.05) {
-            vec3 starCell = floor(dir * 380.0);
-            float starVal = hash(starCell);
-            if (starVal > 0.9965) {
-              float twinkle = 0.6 + 0.4 * sin(uTime * 3.0 + starVal * 100.0);
-              float starIntensity = smoothstep(0.05, 0.4, dir.y) * uNightFactor * twinkle * 1.8;
-              sky += vec3(0.85, 0.92, 1.0) * starIntensity;
-            }
-          }
+          // 太陽高度に応じた空のグラデーション変化
+          float sunHeight = clamp(uSunDir.y * 2.5, 0.0, 1.0);
+          vec3 dayZenith = vec3(0.08, 0.26, 0.58);
+          vec3 dayHorizon = vec3(0.55, 0.75, 0.92);
 
-          gl_FragColor = vec4(sky, 1.0);
+          vec3 sunsetZenith = vec3(0.06, 0.12, 0.28);
+          vec3 sunsetHorizon = vec3(0.95, 0.42, 0.18);
+
+          vec3 zenithColor = mix(sunsetZenith, dayZenith, sunHeight);
+          vec3 horizonColor = mix(sunsetHorizon, dayHorizon, sunHeight);
+
+          vec3 skyColor = mix(horizonColor, zenithColor, pow(elevation, 0.55));
+
+          // ミー散乱 (太陽周辺の輝き)
+          float mie = pow(sunDot, 16.0) * 0.45 + pow(sunDot, 256.0) * 1.8;
+          vec3 sunTint = mix(vec3(1.0, 0.55, 0.2), vec3(1.0, 0.96, 0.88), sunHeight);
+          skyColor += sunTint * mie;
+
+          gl_FragColor = vec4(skyColor, 1.0);
         }
       `
     });
-    const skyMesh = new THREE.Mesh(skyGeo, skyMat);
-    scene.add(skyMesh);
+    scene.add(new THREE.Mesh(skyGeo, skyMat));
 
     // =========================================================================
-    // 4. ライティング設定
+    // 5. 日本列島 地形・海洋統合カスタムシェーダーメッシュ
     // =========================================================================
-    const sunLight = new THREE.DirectionalLight(0xffb47b, 2.8);
-    sunLight.position.set(150, 80, -200);
-    sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = 2048;
-    sunLight.shadow.mapSize.height = 2048;
-    sunLight.shadow.camera.near = 10;
-    sunLight.shadow.camera.far = 700;
-    const d = 220;
-    sunLight.shadow.camera.left = -d;
-    sunLight.shadow.camera.right = d;
-    sunLight.shadow.camera.top = d;
-    sunLight.shadow.camera.bottom = -d;
-    sunLight.shadow.bias = -0.0005;
-    scene.add(sunLight);
+    // 高密度分割メッシュ (768 x 768 = 約118万ポリゴン)
+    const terrainGeo = new THREE.PlaneGeometry(100, 100, 768, 768);
+    terrainGeo.rotateX(-Math.PI / 2);
 
-    const hemiLight = new THREE.HemisphereLight(0x88b4e8, 0x1a202c, 0.8);
-    scene.add(hemiLight);
+    const terrainMat = new THREE.ShaderMaterial({
+      uniforms: uniforms,
+      vertexShader: /* glsl */`
+        uniform sampler2D uHeightMap;
+        uniform float uExaggeration;
 
-    // =========================================================================
-    // 5. 超リアル海洋GLSLシェーダー (多層FBM波浪・フレネル反射・岸壁泡沫)
-    // =========================================================================
-    const waterGeo = new THREE.PlaneGeometry(2400, 2400, 256, 256);
-    waterGeo.rotateX(-Math.PI / 2);
-
-    const waterMat = new THREE.ShaderMaterial({
-      uniforms: {
-        ...sharedUniforms,
-        uFogColor: { value: fogColor },
-        uFogDensity: { value: scene.fog.density }
-      },
-      vertexShader: `
-        uniform float uTime;
-        uniform float uWaveAmp;
-        varying vec3 vWorldPos;
+        varying vec2 vUv;
         varying float vElevation;
-
-        // 複数波の合成関数
-        float calcWave(vec2 p, float t) {
-          float w = 0.0;
-          w += sin(p.x * 0.05 + p.y * 0.03 + t * 1.4) * 0.55;
-          w += sin(p.x * 0.11 - p.y * 0.08 + t * 2.1) * 0.28;
-          w += cos(p.x * 0.23 + p.y * 0.19 - t * 2.8) * 0.14;
-          w += sin(p.x * 0.45 - p.y * 0.37 + t * 3.5) * 0.06;
-          return w * uWaveAmp;
-        }
+        varying vec3 vWorldPos;
 
         void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          float elev = calcWave(wp.xz, uTime);
-          wp.y += elev;
-          vElevation = elev;
-          vWorldPos = wp.xyz;
-          gl_Position = projectionMatrix * viewMatrix * wp;
+          vUv = uv;
+          float h = texture2D(uHeightMap, uv).r;
+          vElevation = h;
+
+          vec3 pos = position;
+          // 陸地のみ標高に応じて隆起させる (メートル -> シーン単位換算)
+          float disp = max(h, 0.0) * 0.00018 * uExaggeration;
+          pos.y += disp;
+
+          vec4 worldPosition = modelMatrix * vec4(pos, 1.0);
+          vWorldPos = worldPosition.xyz;
+          gl_Position = projectionMatrix * viewMatrix * worldPosition;
         }
       `,
-      fragmentShader: `
-        uniform float uTime;
-        uniform float uWaveAmp;
+      fragmentShader: /* glsl */`
+        uniform sampler2D uHeightMap;
+        uniform vec2 uTexelSize;
+        uniform float uExaggeration;
+        uniform float uSnowLine;
         uniform vec3 uSunDir;
-        uniform vec3 uSunColor;
-        uniform vec3 uSkyTopColor;
-        uniform vec3 uSkyHorizonColor;
-        uniform float uNightFactor;
-        uniform vec3 uFogColor;
-        uniform float uFogDensity;
+        uniform float uTime;
 
-        varying vec3 vWorldPos;
+        varying vec2 vUv;
         varying float vElevation;
+        varying vec3 vWorldPos;
 
-        // 微細な水面のさざ波ノイズ（法線摂動用）
-        float hash21(vec2 p) {
-          p = fract(p * vec2(123.34, 456.21));
-          p += dot(p, p + 45.32);
-          return fract(p.x * p.y);
+        // プロシージャルFBMノイズ（地形の微細な岩肌・植生・波のディテール生成用）
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
         }
-
         float noise(vec2 p) {
           vec2 i = floor(p);
           vec2 f = fract(p);
           vec2 u = f * f * (3.0 - 2.0 * f);
           return mix(
-            mix(hash21(i + vec2(0.0, 0.0)), hash21(i + vec2(1.0, 0.0)), u.x),
-            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
             u.y
           );
         }
-
         float fbm(vec2 p) {
           float v = 0.0;
           float a = 0.5;
-          mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+          mat2 rot = mat2(cos(0.5), sin(0.5), -sin(0.5), cos(0.5));
           for (int i = 0; i < 5; i++) {
             v += a * noise(p);
-            p = rot * p * 2.1;
+            p = rot * p * 2.05;
             a *= 0.5;
           }
           return v;
         }
 
-        float getDetailHeight(vec2 p) {
-          float w = sin(p.x * 0.05 + p.y * 0.03 + uTime * 1.4) * 0.55;
-          w += sin(p.x * 0.11 - p.y * 0.08 + uTime * 2.1) * 0.28;
-          w *= uWaveAmp;
-          w += fbm(p * 0.35 + vec2(uTime * 0.35, -uTime * 0.25)) * 0.35 * uWaveAmp;
-          w += fbm(p * 1.2 - vec2(uTime * 0.5, uTime * 0.4)) * 0.12;
-          return w;
+        // 周囲8ピクセルの標高差から高精度な法線ベクトルを算出 (Sobelフィルタ)
+        vec3 calculateTerrainNormal(vec2 uv) {
+          float scale = 0.00018 * uExaggeration;
+          float tl = max(texture2D(uHeightMap, uv + vec2(-uTexelSize.x,  uTexelSize.y)).r, 0.0) * scale;
+          float t  = max(texture2D(uHeightMap, uv + vec2( 0.0,           uTexelSize.y)).r, 0.0) * scale;
+          float tr = max(texture2D(uHeightMap, uv + vec2( uTexelSize.x,  uTexelSize.y)).r, 0.0) * scale;
+          float l  = max(texture2D(uHeightMap, uv + vec2(-uTexelSize.x,  0.0)).r, 0.0) * scale;
+          float r  = max(texture2D(uHeightMap, uv + vec2( uTexelSize.x,  0.0)).r, 0.0) * scale;
+          float bl = max(texture2D(uHeightMap, uv + vec2(-uTexelSize.x, -uTexelSize.y)).r, 0.0) * scale;
+          float b  = max(texture2D(uHeightMap, uv + vec2( 0.0,          -uTexelSize.y)).r, 0.0) * scale;
+          float br = max(texture2D(uHeightMap, uv + vec2( uTexelSize.x, -uTexelSize.y)).r, 0.0) * scale;
+
+          float dX = (tr + 2.0 * r + br) - (tl + 2.0 * l + bl);
+          float dZ = (bl + 2.0 * b + br) - (tl + 2.0 * t + tr);
+          float pixelWorldDist = 100.0 * uTexelSize.x;
+
+          return normalize(vec3(-dX, 2.0 * pixelWorldDist, -dZ));
         }
 
         void main() {
-          // 有限差分による高精度な法線ベクトルの計算
-          float eps = 0.25;
-          float h0 = getDetailHeight(vWorldPos.xz);
-          float hx = getDetailHeight(vWorldPos.xz + vec2(eps, 0.0));
-          float hz = getDetailHeight(vWorldPos.xz + vec2(0.0, eps));
-          vec3 normal = normalize(vec3(h0 - hx, eps * 1.4, h0 - hz));
-
           vec3 viewDir = normalize(cameraPosition - vWorldPos);
           vec3 sunDir = normalize(uSunDir);
+          float detailNoise = fbm(vUv * 180.0);
+          float macroNoise = fbm(vUv * 35.0);
 
-          // フレネル反射係数（Schlick近似）
-          float cosTheta = max(dot(normal, viewDir), 0.0);
-          float fresnel = 0.02 + 0.98 * pow(1.0 - cosTheta, 5.0);
+          // =========================================================
+          // A. 海洋・沿岸域のレンダリング (vElevation <= 0.0)
+          // =========================================================
+          if (vElevation <= 0.0) {
+            // 海岸線からの擬似水深（周囲の標高をサンプリングして浅瀬の透明度を表現）
+            float nearLand = 0.0;
+            nearLand += max(texture2D(uHeightMap, vUv + vec2(uTexelSize.x * 2.0, 0.0)).r, 0.0);
+            nearLand += max(texture2D(uHeightMap, vUv - vec2(uTexelSize.x * 2.0, 0.0)).r, 0.0);
+            nearLand += max(texture2D(uHeightMap, vUv + vec2(0.0, uTexelSize.y * 2.0)).r, 0.0);
+            nearLand += max(texture2D(uHeightMap, vUv - vec2(0.0, uTexelSize.y * 2.0)).r, 0.0);
+            float shallowFactor = clamp(nearLand * 0.02, 0.0, 1.0);
 
-          // 反射ベクトル方向の空の色をサンプリング
-          vec3 reflDir = reflect(-viewDir, normal);
-          float reflH = clamp(reflDir.y, 0.0, 1.0);
-          vec3 skyRefl = mix(uSkyHorizonColor, uSkyTopColor, pow(reflH, 0.5));
+            // 動的な波の法線摂動
+            vec2 waveUv1 = vUv * 260.0 + vec2(uTime * 0.15, uTime * 0.1);
+            vec2 waveUv2 = vUv * 520.0 - vec2(uTime * 0.12, -uTime * 0.18);
+            float w1 = fbm(waveUv1);
+            float w2 = fbm(waveUv2);
+            vec3 waterNormal = normalize(vec3((w1 - 0.5) * 0.12, 1.0, (w2 - 0.5) * 0.12));
 
-          // 太陽のスペキュラーハイライト（水面上のキラキラした太陽の道）
-          vec3 halfVec = normalize(sunDir + viewDir);
-          float specBroad = pow(max(dot(normal, halfVec), 0.0), 40.0) * 0.35;
-          float specSharp = pow(max(dot(normal, halfVec), 0.0), 420.0) * 3.5;
-          vec3 specular = uSunColor * (specBroad + specSharp) * (1.0 - uNightFactor * 0.7);
+            // フレネル反射 (Schlick近似)
+            float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(viewDir, waterNormal), 0.0), 5.0);
 
-          // 深海の色（昼は深いエメラルドブルー、夜は漆黒の紺）
-          vec3 deepWater = mix(vec3(0.015, 0.075, 0.11), vec3(0.005, 0.012, 0.025), uNightFactor);
-          vec3 shallowTint = mix(vec3(0.03, 0.18, 0.22), vec3(0.01, 0.03, 0.05), uNightFactor);
-          vec3 waterBody = mix(deepWater, shallowTint, clamp(vElevation * 0.5 + 0.5, 0.0, 1.0));
+            // 深海(黒潮・日本海)と浅瀬(エメラルドグリーン)のブレンド
+            vec3 deepOcean = vec3(0.012, 0.045, 0.11);
+            vec3 shallowWater = vec3(0.04, 0.25, 0.34);
+            vec3 waterBase = mix(deepOcean, shallowWater, shallowFactor);
 
-          // 岸壁（z ≈ 10〜20 付近や埠頭周辺）の白波（フォーム）表現
-          float shoreDist = abs(vWorldPos.z - 12.0);
-          float pierDist = min(abs(vWorldPos.x + 55.0), abs(vWorldPos.x - 45.0));
-          float foamNoise = fbm(vWorldPos.xz * 0.8 + uTime * 0.6);
-          float shoreFoam = smoothstep(4.5, 0.2, shoreDist) * smoothstep(0.45, 0.75, foamNoise);
-          float crestFoam = smoothstep(0.65 * uWaveAmp, 1.15 * uWaveAmp, vElevation) * smoothstep(0.5, 0.8, foamNoise);
-          float foam = clamp(shoreFoam + crestFoam * 0.6, 0.0, 1.0);
-          vec3 foamColor = mix(vec3(0.88, 0.94, 0.98), vec3(0.25, 0.32, 0.4), uNightFactor);
+            // 太陽光の鏡面反射 (Specular Glint)
+            vec3 halfVec = normalize(sunDir + viewDir);
+            float spec = pow(max(dot(waterNormal, halfVec), 0.0), 280.0) * 2.2;
 
-          // 都市の夜景が水面に反射する擬似バウンスライト
-          float cityGlowMask = exp(-length(vWorldPos.xz - vec2(0.0, -60.0)) * 0.008);
-          vec3 cityRefl = vec3(1.0, 0.72, 0.35) * cityGlowMask * uNightFactor * (0.35 + 0.65 * normal.x);
+            // 空色の環境反射
+            vec3 skyReflect = mix(vec3(0.45, 0.25, 0.15), vec3(0.45, 0.68, 0.90), clamp(sunDir.y * 2.5, 0.0, 1.0));
+            vec3 oceanColor = mix(waterBase, skyReflect, fresnel * 0.65) + vec3(1.0, 0.92, 0.8) * spec * max(sunDir.y + 0.1, 0.0);
 
-          vec3 color = mix(waterBody, skyRefl, fresnel * 0.85) + specular + cityRefl;
-          color = mix(color, foamColor, foam * 0.75);
+            // 海岸線の白波（サーフライン）
+            float surf = smoothstep(0.35, 0.95, shallowFactor) * smoothstep(0.45, 0.65, sin(uTime * 2.5 + detailNoise * 12.0));
+            oceanColor = mix(oceanColor, vec3(0.75, 0.85, 0.92), surf * 0.35);
 
-          // 指数フォグの適用
-          float dist = length(cameraPosition - vWorldPos);
-          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
-          color = mix(color, uFogColor, clamp(fogFactor, 0.0, 1.0));
+            // 距離フォグ (大気遠近法)
+            float dist = length(cameraPosition - vWorldPos);
+            float fogFactor = 1.0 - exp(-pow(dist * 0.0055, 2.0));
+            vec3 fogColor = mix(vec3(0.85, 0.45, 0.25), vec3(0.62, 0.78, 0.92), clamp(sunDir.y * 2.5, 0.0, 1.0));
+            oceanColor = mix(oceanColor, fogColor, clamp(fogFactor, 0.0, 1.0));
 
-          gl_FragColor = vec4(color, 1.0);
-        }
-      `
-    });
-    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
-    scene.add(waterMesh);
-
-    // =========================================================================
-    // 6. 都市地形・埠頭・防波堤の構築
-    // =========================================================================
-    const cityGroup = new THREE.Group();
-    scene.add(cityGroup);
-
-    // コンクリート舗装プロシージャルマテリアル
-    const concreteMat = new THREE.MeshStandardMaterial({
-      color: 0x3b424c,
-      roughness: 0.85,
-      metalness: 0.1
-    });
-
-    // メインの都市地盤（北側：z < 12）
-    const mainLand = new THREE.Mesh(new THREE.BoxGeometry(900, 6, 450), concreteMat);
-    mainLand.position.set(0, 1.2, -213);
-    mainLand.receiveShadow = true;
-    cityGroup.add(mainLand);
-
-    // 護岸の岸壁エッジ（黄黒の安全ライン付き縁石）
-    const seawallMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 });
-    const seawall = new THREE.Mesh(new THREE.BoxGeometry(900, 1.5, 2.5), seawallMat);
-    seawall.position.set(0, 4.3, 11.2);
-    seawall.receiveShadow = true;
-    cityGroup.add(seawall);
-
-    // 2本の巨大なコンテナ埠頭（ピア）を海へ突き出す
-    const pierLocations = [-55, 45];
-    pierLocations.forEach(px => {
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(46, 5.5, 110), concreteMat);
-      pier.position.set(px, 1.4, 65);
-      pier.receiveShadow = true;
-      pier.castShadow = true;
-      cityGroup.add(pier);
-
-      // 埠頭の縁石
-      const edgeL = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 110), seawallMat);
-      edgeL.position.set(px - 22.5, 4.4, 65);
-      cityGroup.add(edgeL);
-
-      const edgeR = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 110), seawallMat);
-      edgeR.position.set(px + 22.5, 4.4, 65);
-      cityGroup.add(edgeR);
-    });
-
-    // =========================================================================
-    // 7. 高層ビル群（カスタム夜景ウィンドウ・ガラス反射シェーダー付き）
-    // =========================================================================
-    const buildingShaderMat = new THREE.ShaderMaterial({
-      uniforms: {
-        ...sharedUniforms,
-        uFogColor: { value: fogColor },
-        uFogDensity: { value: scene.fog.density }
-      },
-      vertexShader: `
-        attribute vec3 aColor;
-        attribute float aSeed;
-        varying vec3 vNormal;
-        varying vec3 vWorldPos;
-        varying vec3 vLocalPos;
-        varying vec3 vColor;
-        varying float vSeed;
-
-        void main() {
-          vColor = aColor;
-          vSeed = aSeed;
-          vLocalPos = position;
-          vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
-          vWorldPos = wp.xyz;
-          vNormal = normalize(mat3(modelMatrix * instanceMatrix) * normal);
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: `
-        uniform float uTime;
-        uniform vec3 uSunDir;
-        uniform vec3 uSunColor;
-        uniform vec3 uSkyTopColor;
-        uniform vec3 uSkyHorizonColor;
-        uniform float uNightFactor;
-        uniform vec3 uFogColor;
-        uniform float uFogDensity;
-
-        varying vec3 vNormal;
-        varying vec3 vWorldPos;
-        varying vec3 vLocalPos;
-        varying vec3 vColor;
-        varying float vSeed;
-
-        float hash21(vec2 p) {
-          p = fract(p * vec2(234.34, 435.345));
-          p += dot(p, p + 34.23);
-          return fract(p.x * p.y);
-        }
-
-        void main() {
-          vec3 N = normalize(vNormal);
-          vec3 V = normalize(cameraPosition - vWorldPos);
-          vec3 L = normalize(uSunDir);
-
-          // 拡散反射 + 環境光
-          float diff = max(dot(N, L), 0.0);
-          vec3 ambient = mix(uSkyHorizonColor, uSkyTopColor, 0.5) * (0.45 - uNightFactor * 0.32);
-          vec3 litWall = vColor * (ambient + uSunColor * diff * (1.1 - uNightFactor * 0.9));
-
-          // 屋上（N.y > 0.8）はコンクリート風、側面はガラスカーテンウォール＋窓グリッド
-          vec3 finalColor = litWall;
-          if (abs(N.y) < 0.5) {
-            // ワールド座標ベースの均一な窓グリッド
-            vec2 winUV = vec2((vWorldPos.x + vWorldPos.z) * 0.45, vWorldPos.y * 0.38);
-            vec2 grid = fract(winUV);
-            vec2 cellId = floor(winUV);
-
-            // 窓枠とガラスの判定
-            float isGlass = step(0.16, grid.x) * step(grid.x, 0.84) * step(0.22, grid.y) * step(grid.y, 0.82);
-
-            if (isGlass > 0.5) {
-              // ガラスの空映り込み（フレネル反射）
-              vec3 R = reflect(-V, N);
-              vec3 envRefl = mix(uSkyHorizonColor, uSkyTopColor, clamp(R.y * 0.8 + 0.2, 0.0, 1.0));
-              float spec = pow(max(dot(R, L), 0.0), 32.0) * (1.0 - uNightFactor);
-              vec3 glassColor = mix(litWall * 0.4, envRefl, 0.65) + uSunColor * spec * 0.8;
-
-              // 夜景時の室内照明（部屋ごとにランダム点灯・色温度差）
-              float roomRand = hash21(cellId + vec2(vSeed * 13.7, vSeed * 7.1));
-              float onThreshold = mix(0.92, 0.42, uNightFactor); // 夜は多くの窓が点灯
-              if (roomRand > onThreshold) {
-                // 暖色系（オフィス/ホテル）と寒色系（蛍光灯）のミックス
-                vec3 warmLight = vec3(1.0, 0.82, 0.52);
-                vec3 coolLight = vec3(0.75, 0.90, 1.0);
-                vec3 roomLight = mix(warmLight, coolLight, fract(roomRand * 17.3));
-                // 窓の上下で少しグラデーション（インテリアの奥行き感）
-                float depthShade = 0.65 + 0.35 * grid.y;
-                glassColor += roomLight * depthShade * (0.4 + uNightFactor * 1.4);
-              }
-              finalColor = glassColor;
-            } else {
-              // 窓枠（マリオン）のメタリック質感
-              finalColor = litWall * 0.55;
-            }
-          } else {
-            // 屋上のヘリポートや空調設備風の陰影
-            finalColor = litWall * 0.75;
+            gl_FragColor = vec4(oceanColor, 1.0);
+            return;
           }
 
-          // フォグ適用
+          // =========================================================
+          // B. 陸地・山岳のレンダリング (vElevation > 0.0)
+          // =========================================================
+          vec3 normal = calculateTerrainNormal(vUv);
+          // 微細な地形の凹凸を法線に付加
+          normal = normalize(normal + vec3((detailNoise - 0.5) * 0.18, 0.0, (macroNoise - 0.5) * 0.18));
+
+          // 傾斜度 (0.0 = 垂直の崖, 1.0 = 平坦)
+          float slope = clamp(normal.y, 0.0, 1.0);
+          float h = vElevation + (detailNoise - 0.5) * 140.0;
+
+          // 1. 平野・都市域・水田 (低標高かつ平坦なエリア)
+          vec3 coastalUrban = vec3(0.24, 0.25, 0.24); // 関東平野・濃尾平野・大阪平野の都市色
+          vec3 lowlandGreen = vec3(0.11, 0.24, 0.09); // 農地・里山
+          float urbanMask = smoothstep(45.0, 5.0, vElevation) * smoothstep(0.96, 0.995, slope) * smoothstep(0.35, 0.65, macroNoise);
+          vec3 baseAlbedo = mix(lowlandGreen, coastalUrban, urbanMask * 0.65);
+
+          // 2. 森林帯 (照葉樹林〜ブナ・針葉樹林)
+          vec3 deepForest = vec3(0.055, 0.145, 0.05);
+          vec3 alpineShrub = vec3(0.16, 0.22, 0.09);
+          float forestMask = smoothstep(30.0, 220.0, h);
+          baseAlbedo = mix(baseAlbedo, deepForest, forestMask);
+
+          float highForestMask = smoothstep(900.0, 1750.0, h);
+          baseAlbedo = mix(baseAlbedo, alpineShrub, highForestMask);
+
+          // 3. 急斜面・岩肌・火山岩 (傾斜がきつい場所や森林限界以上は岩が露出)
+          vec3 rockColor = mix(vec3(0.22, 0.20, 0.19), vec3(0.34, 0.31, 0.29), detailNoise);
+          float rockSlopeMask = 1.0 - smoothstep(0.68, 0.88, slope);
+          float alpineRockMask = smoothstep(1800.0, 2500.0, h);
+          baseAlbedo = mix(baseAlbedo, rockColor, clamp(rockSlopeMask + alpineRockMask * 0.75, 0.0, 1.0));
+
+          // 4. 冠雪 (標高 + 緯度補正 + 斜面緩やかさで積雪をリアルに分布)
+          // vUv.y が高いほど北（北海道・東北）なので雪線を下げる
+          float latitudeOffset = (vUv.y - 0.45) * 1100.0;
+          float effectiveSnowLine = uSnowLine - latitudeOffset + (detailNoise - 0.5) * 280.0;
+          float snowAltitudeMask = smoothstep(effectiveSnowLine - 150.0, effectiveSnowLine + 250.0, vElevation);
+          float snowSlopeMask = smoothstep(0.55, 0.82, slope); // 垂直の崖には雪が積もりにくい
+          float snowFactor = snowAltitudeMask * snowSlopeMask;
+
+          vec3 snowColor = vec3(0.94, 0.96, 0.99);
+          baseAlbedo = mix(baseAlbedo, snowColor, snowFactor);
+
+          // ライティング計算 (拡散光 + 環境光 + 擬似AO)
+          float NdotL = max(dot(normal, sunDir), 0.0);
+          float sunHeight = clamp(sunDir.y * 2.5, 0.0, 1.0);
+          vec3 sunLightColor = mix(vec3(1.0, 0.48, 0.22), vec3(1.0, 0.96, 0.90), sunHeight);
+
+          // 空からの環境光（谷間は暗く、尾根は明るくする擬似アンビエントオクルージョン）
+          float ao = clamp(0.45 + 0.55 * slope, 0.3, 1.0);
+          vec3 skyAmbient = mix(vec3(0.18, 0.22, 0.32), vec3(0.32, 0.44, 0.62), sunHeight) * ao;
+
+          // 雪面のスペキュラハイライト
+          vec3 halfVec = normalize(sunDir + viewDir);
+          float snowSpec = pow(max(dot(normal, halfVec), 0.0), 32.0) * snowFactor * 0.35;
+
+          vec3 litColor = baseAlbedo * (sunLightColor * NdotL * 1.45 + skyAmbient) + sunLightColor * snowSpec;
+
+          // 大気遠近法フォグ
           float dist = length(cameraPosition - vWorldPos);
-          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
-          finalColor = mix(finalColor, uFogColor, clamp(fogFactor, 0.0, 1.0));
+          float fogFactor = 1.0 - exp(-pow(dist * 0.0055, 2.0));
+          vec3 fogColor = mix(vec3(0.85, 0.45, 0.25), vec3(0.62, 0.78, 0.92), sunHeight);
+          vec3 finalColor = mix(litColor, fogColor, clamp(fogFactor, 0.0, 1.0));
 
           gl_FragColor = vec4(finalColor, 1.0);
         }
       `
     });
 
-    // InstancedMesh で約260棟の超高層〜中層ビルを一括高速描画
-    const buildingCount = 260;
-    const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-    const buildingInstanced = new THREE.InstancedMesh(boxGeo, buildingShaderMat, buildingCount);
-    const bColors = new Float32Array(buildingCount * 3);
-    const bSeeds = new Float32Array(buildingCount);
+    const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    scene.add(terrainMesh);
 
-    const dummy = new THREE.Object3D();
-    const palette = [
-      new THREE.Color(0x2c3e50),
-      new THREE.Color(0x34495e),
-      new THREE.Color(0x4a5568),
-      new THREE.Color(0x2b4c6f),
-      new THREE.Color(0x52606d)
-    ];
+    // =========================================================================
+    // 6. UIコントロールとカメラプリセット
+    // =========================================================================
+    const sunSlider = document.getElementById('sun-elevation');
+    const sunVal = document.getElementById('sun-val');
+    function updateSun() {
+      const deg = parseFloat(sunSlider.value);
+      const rad = THREE.MathUtils.degToRad(deg);
+      const azimuth = THREE.MathUtils.degToRad(-125); // 南西〜西からの斜光で山脈の陰影を強調
+      uniforms.uSunDir.value.set(
+        Math.cos(rad) * Math.cos(azimuth),
+        Math.sin(rad),
+        Math.cos(rad) * Math.sin(azimuth)
+      ).normalize();
 
-    let bIdx = 0;
-    for (let i = 0; i < buildingCount; i++) {
-      // 湾岸のウォーターフロント手前は低め、奥のダウンタウンほど超高層になるスカイライン設計
-      const x = (Math.random() - 0.5) * 680;
-      const z = -35 - Math.pow(Math.random(), 1.15) * 310;
-
-      // 高速道路のルート（z ≈ -24）を避ける
-      const distToCenter = Math.abs(x);
-      const depthFactor = Math.min(1.0, Math.abs(z + 25) / 220);
-      const skylineBoost = Math.exp(-distToCenter * 0.005) * 75 * depthFactor;
-
-      const w = 10 + Math.random() * 18;
-      const d = 10 + Math.random() * 18;
-      const h = 14 + Math.random() * 38 + skylineBoost;
-
-      dummy.position.set(x, 4.2 + h * 0.5, z);
-      dummy.scale.set(w, h, d);
-      dummy.rotation.y = (Math.random() > 0.85) ? Math.PI * 0.25 : 0;
-      dummy.updateMatrix();
-      buildingInstanced.setMatrixAt(bIdx, dummy.matrix);
-
-      const c = palette[Math.floor(Math.random() * palette.length)];
-      bColors[bIdx * 3] = c.r;
-      bColors[bIdx * 3 + 1] = c.g;
-      bColors[bIdx * 3 + 2] = c.b;
-      bSeeds[bIdx] = Math.random() * 100.0;
-      bIdx++;
+      let label = `${deg}°`;
+      if (deg < 5) label += ' (トワイライト)';
+      else if (deg < 25) label += ' (朝夕の斜光)';
+      else if (deg < 55) label += ' (午前/午後)';
+      else label += ' (正午)';
+      sunVal.textContent = label;
     }
-    boxGeo.setAttribute('aColor', new THREE.InstancedBufferAttribute(bColors, 3));
-    boxGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(bSeeds, 1));
-    cityGroup.add(buildingInstanced);
+    sunSlider.addEventListener('input', updateSun);
+    updateSun();
 
-    // =========================================================================
-    // 8. 港湾施設：ガントリークレーン・コンテナ群・大型コンテナ船
-    // =========================================================================
-    const craneGroup = new THREE.Group();
-    const beaconLights = []; // 航空障害灯（赤色点滅）
-
-    function createGantryCrane(x, z, rotY = 0) {
-      const g = new THREE.Group();
-      g.position.set(x, 4.2, z);
-      g.rotation.y = rotY;
-
-      const redPaint = new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.45, metalness: 0.4 });
-      const whitePaint = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, metalness: 0.3 });
-
-      // 4本の脚柱
-      const legPositions = [[-6, -6], [6, -6], [-6, 6], [6, 6]];
-      legPositions.forEach(([lx, lz]) => {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(1.1, 34, 1.1), redPaint);
-        leg.position.set(lx, 17, lz);
-        leg.castShadow = true;
-        g.add(leg);
-      });
-
-      // 上部横桁と海側へ突き出すブーム
-      const boom = new THREE.Mesh(new THREE.BoxGeometry(44, 1.8, 3.2), whitePaint);
-      boom.position.set(8, 33, 0);
-      boom.castShadow = true;
-      g.add(boom);
-
-      // Aフレーム頂部とステーケーブル
-      const topTower = new THREE.Mesh(new THREE.BoxGeometry(1.2, 14, 8), redPaint);
-      topTower.position.set(0, 40, 0);
-      g.add(topTower);
-
-      // トロリー（コンテナ吊り上げ機）
-      const trolley = new THREE.Mesh(new THREE.BoxGeometry(3.5, 2.2, 3.6), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
-      trolley.position.set(14, 31.2, 0);
-      g.add(trolley);
-
-      // 航空障害灯（夜間発光）
-      const beaconGeo = new THREE.SphereGeometry(0.45, 8, 8);
-      const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff1e1e });
-      const beacon = new THREE.Mesh(beaconGeo, beaconMat);
-      beacon.position.set(0, 47.5, 0);
-      g.add(beacon);
-      beaconLights.push(beacon);
-
-      craneGroup.add(g);
-    }
-
-    // 2つの埠頭に合計6基の巨大ガントリークレーンを配置
-    createGantryCrane(-38, 35, 0);
-    createGantryCrane(-38, 65, 0);
-    createGantryCrane(-38, 95, 0);
-    createGantryCrane(62, 40, 0);
-    createGantryCrane(62, 75, 0);
-    cityGroup.add(craneGroup);
-
-    // カラフルな海上貨物コンテナ群（InstancedMesh で400個を高速描画）
-    const containerCount = 420;
-    const contGeo = new THREE.BoxGeometry(2.4, 2.6, 6.0);
-    const contMat = new THREE.MeshStandardMaterial({ roughness: 0.65, metalness: 0.35 });
-    const contInstanced = new THREE.InstancedMesh(contGeo, contMat, containerCount);
-    contInstanced.castShadow = true;
-    contInstanced.receiveShadow = true;
-
-    const contColors = [
-      new THREE.Color(0xb91c1c), // 赤
-      new THREE.Color(0x1d4ed8), // 青
-      new THREE.Color(0x047857), // 緑
-      new THREE.Color(0xd97706), // オレンジ
-      new THREE.Color(0x475569), // スレート
-      new THREE.Color(0x0369a1)  // シアンブルー
-    ];
-
-    let cIdx = 0;
-    pierLocations.forEach(px => {
-      for (let row = 0; row < 5; row++) {
-        for (let col = 0; col < 10; col++) {
-          const stackHeight = 1 + Math.floor(Math.random() * 4);
-          for (let h = 0; h < stackHeight; h++) {
-            if (cIdx >= containerCount) break;
-            const cx = px - 14 + row * 3.1;
-            const cz = 24 + col * 7.2;
-            const cy = 4.2 + 1.3 + h * 2.62;
-            dummy.position.set(cx, cy, cz);
-            dummy.scale.set(1, 1, 1);
-            dummy.rotation.set(0, 0, 0);
-            dummy.updateMatrix();
-            contInstanced.setMatrixAt(cIdx, dummy.matrix);
-            contInstanced.setColorAt(cIdx, contColors[Math.floor(Math.random() * contColors.length)]);
-            cIdx++;
-          }
-        }
-      }
-    });
-    cityGroup.add(contInstanced);
-
-    // =========================================================================
-    // 9. 大型コンテナ船（停泊中 ＆ 沖合を航行する船）
-    // =========================================================================
-    function createContainerShip(withCargo = true) {
-      const ship = new THREE.Group();
-
-      // 船体ハル（喫水線下は赤、上は濃紺）
-      const hullUpper = new THREE.Mesh(
-        new THREE.BoxGeometry(14, 6.5, 76),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.4 })
-      );
-      hullUpper.position.y = 3.2;
-      hullUpper.castShadow = true;
-      ship.add(hullUpper);
-
-      // 船首の尖ったバウ形状
-      const bowGeo = new THREE.ConeGeometry(7.2, 16, 4);
-      bowGeo.rotateX(Math.PI / 2);
-      bowGeo.rotateY(Math.PI / 4);
-      const bow = new THREE.Mesh(
-        bowGeo,
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.4 })
-      );
-      bow.scale.set(1.35, 0.65, 1.0);
-      bow.position.set(0, 3.2, 44);
-      ship.add(bow);
-
-      // 船橋（ブリッジ・居住区）
-      const bridge = new THREE.Mesh(
-        new THREE.BoxGeometry(12, 13, 8),
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
-      );
-      bridge.position.set(0, 12.5, -26);
-      bridge.castShadow = true;
-      ship.add(bridge);
-
-      // 船橋の窓（夜光る）
-      const bridgeWin = new THREE.Mesh(
-        new THREE.BoxGeometry(12.4, 1.5, 6),
-        new THREE.MeshBasicMaterial({ color: 0xfef08a })
-      );
-      bridgeWin.position.set(0, 16.5, -25.5);
-      ship.add(bridgeWin);
-
-      // デッキ上のコンテナ積載
-      if (withCargo) {
-        for (let z = -16; z <= 28; z += 6.5) {
-          for (let x = -4.2; x <= 4.2; x += 2.8) {
-            const layers = 2 + Math.floor(Math.random() * 3);
-            for (let y = 0; y < layers; y++) {
-              const cMesh = new THREE.Mesh(
-                new THREE.BoxGeometry(2.4, 2.5, 5.8),
-                new THREE.MeshStandardMaterial({
-                  color: contColors[Math.floor(Math.random() * contColors.length)],
-                  roughness: 0.6
-                })
-              );
-              cMesh.position.set(x, 7.6 + y * 2.55, z);
-              cMesh.castShadow = true;
-              ship.add(cMesh);
-            }
-          }
-        }
-      }
-      return ship;
-    }
-
-    // 埠頭に停泊中のメガコンテナ船
-    const dockedShip = createContainerShip(true);
-    dockedShip.position.set(-22, 0.2, 65);
-    scene.add(dockedShip);
-
-    // 沖合をゆっくり航行するコンテナ船
-    const sailingShip = createContainerShip(true);
-    sailingShip.rotation.y = Math.PI / 2;
-    sailingShip.position.set(-180, 0.2, 165);
-    scene.add(sailingShip);
-
-    // =========================================================================
-    // 10. 湾岸高速道路＆リアルタイム交通流（ヘッドライト・テールライト）
-    // =========================================================================
-    const highway = new THREE.Mesh(
-      new THREE.BoxGeometry(900, 1.2, 14),
-      new THREE.MeshStandardMaterial({ color: 0x1f242d, roughness: 0.9 })
-    );
-    highway.position.set(0, 8.5, -18);
-    highway.receiveShadow = true;
-    scene.add(highway);
-
-    // 高速道路の橋脚
-    for (let px = -400; px <= 400; px += 35) {
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 4.5, 6), concreteMat);
-      pillar.position.set(px, 6.2, -18);
-      scene.add(pillar);
-    }
-
-    // 走行する車両ライト（東行き：白ヘッドライト、西行き：赤テールライト）
-    const carCount = 90;
-    const carGeo = new THREE.BoxGeometry(1.8, 0.6, 0.9);
-    const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
-    const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
-
-    const eastCars = new THREE.InstancedMesh(carGeo, headLightMat, carCount);
-    const westCars = new THREE.InstancedMesh(carGeo, tailLightMat, carCount);
-    scene.add(eastCars);
-    scene.add(westCars);
-
-    const carData = [];
-    for (let i = 0; i < carCount; i++) {
-      carData.push({
-        xEast: (Math.random() - 0.5) * 850,
-        laneEast: -14.5 - Math.floor(Math.random() * 2) * 2.2,
-        speedEast: 22 + Math.random() * 14,
-        xWest: (Math.random() - 0.5) * 850,
-        laneWest: -19.5 - Math.floor(Math.random() * 2) * 2.2,
-        speedWest: 20 + Math.random() * 15
-      });
-    }
-
-    // 街灯（ウォーターフロントプロムナード沿い）
-    const poleCount = 45;
-    const lampBulbMat = new THREE.MeshBasicMaterial({ color: 0xffd27d });
-    const lampBulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.45, 8, 8), lampBulbMat, poleCount);
-    const lampPoles = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.12, 0.18, 6.5, 6),
-      new THREE.MeshStandardMaterial({ color: 0x334155 }),
-      poleCount
-    );
-    for (let i = 0; i < poleCount; i++) {
-      const lx = -380 + i * 17.5;
-      dummy.position.set(lx, 7.4, 8.5);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      lampPoles.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(lx, 10.7, 8.5);
-      dummy.updateMatrix();
-      lampBulbs.setMatrixAt(i, dummy.matrix);
-    }
-    scene.add(lampPoles);
-    scene.add(lampBulbs);
-
-    // =========================================================================
-    // 11. 時間帯・環境ライティング動的制御ロジック
-    // =========================================================================
-    function updateEnvironment(hours) {
-      // 太陽角度計算（6時が日の出、12時が南中、18時が日の入り）
-      const sunAngle = ((hours - 6.0) / 24.0) * Math.PI * 2.0;
-      const sunY = Math.sin(sunAngle);
-      const sunX = Math.cos(sunAngle) * 0.85;
-      const sunZ = -0.55;
-
-      sharedUniforms.uSunDir.value.set(sunX, sunY, sunZ).normalize();
-      sunLight.position.copy(sharedUniforms.uSunDir.value).multiplyScalar(250);
-
-      // 昼(0.0) 〜 夕方(0.5) 〜 夜(1.0) の遷移係数
-      const nightFactor = THREE.MathUtils.smoothstep(-sunY, -0.15, 0.25);
-      const sunsetFactor = Math.exp(-Math.pow((sunY - 0.04) / 0.16, 2.0));
-      sharedUniforms.uNightFactor.value = nightFactor;
-
-      // 空の天頂色と地平線色のブレンド
-      const dayTop = new THREE.Color(0x1d63b8);
-      const dayHorizon = new THREE.Color(0x93c5fd);
-
-      const sunsetTop = new THREE.Color(0x282952);
-      const sunsetHorizon = new THREE.Color(0xf97316);
-
-      const nightTop = new THREE.Color(0x040711);
-      const nightHorizon = new THREE.Color(0x0f1a2e);
-
-      const topCol = dayTop.clone().lerp(nightTop, nightFactor).lerp(sunsetTop, sunsetFactor * 0.7);
-      const horCol = dayHorizon.clone().lerp(nightHorizon, nightFactor).lerp(sunsetHorizon, sunsetFactor * 0.9);
-
-      sharedUniforms.uSkyTopColor.value.copy(topCol);
-      sharedUniforms.uSkyHorizonColor.value.copy(horCol);
-      fogColor.copy(horCol);
-      scene.fog.color.copy(fogColor);
-      waterMat.uniforms.uFogColor.value.copy(fogColor);
-      buildingShaderMat.uniforms.uFogColor.value.copy(fogColor);
-
-      // 太陽光の色と強さ
-      const sunDayCol = new THREE.Color(0xfffbeb);
-      const sunSetCol = new THREE.Color(0xff6b2b);
-      const moonCol = new THREE.Color(0x3b5998);
-      const activeSunCol = sunDayCol.clone().lerp(sunSetCol, sunsetFactor).lerp(moonCol, nightFactor);
-
-      sharedUniforms.uSunColor.value.copy(activeSunCol);
-      sunLight.color.copy(activeSunCol);
-      sunLight.intensity = THREE.MathUtils.lerp(2.6, 0.35, nightFactor) + sunsetFactor * 0.8;
-      hemiLight.intensity = THREE.MathUtils.lerp(0.85, 0.22, nightFactor);
-
-      // 夜間はブルーム（光のにじみ）を強めて夜景を美しくする
-      bloomPass.strength = THREE.MathUtils.lerp(0.32, 0.78, nightFactor);
-    }
-
-    // =========================================================================
-    // 12. UIコントロールイベントバインディング
-    // =========================================================================
-    const timeSlider = document.getElementById('time-slider');
-    const timeDisplay = document.getElementById('time-display');
-    const presetBtns = document.querySelectorAll('.btn-row button');
-
-    function formatHours(h) {
-      const hh = Math.floor(h) % 24;
-      const mm = Math.floor((h - Math.floor(h)) * 60);
-      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-    }
-
-    timeSlider.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value);
-      timeDisplay.textContent = formatHours(val);
-      updateEnvironment(val);
-      presetBtns.forEach(b => b.classList.remove('active'));
+    const exagSlider = document.getElementById('height-exag');
+    const exagVal = document.getElementById('exag-val');
+    exagSlider.addEventListener('input', () => {
+      const v = parseFloat(exagSlider.value);
+      uniforms.uExaggeration.value = v;
+      exagVal.textContent = `${v.toFixed(1)}x`;
     });
 
-    presetBtns.forEach(btn => {
+    const snowSlider = document.getElementById('snow-line');
+    const snowVal = document.getElementById('snow-val');
+    snowSlider.addEventListener('input', () => {
+      const v = parseFloat(snowSlider.value);
+      uniforms.uSnowLine.value = v;
+      snowVal.textContent = `${v.toLocaleString()}m`;
+    });
+
+    // カメラプリセットアニメーション
+    const presets = {
+      japan:    { pos: new THREE.Vector3(18, 42, 55),   target: new THREE.Vector3(0, 0, 2) },
+      fuji:     { pos: new THREE.Vector3(5.5, 6.5, 14.5), target: new THREE.Vector3(1.8, 1.2, 4.2) },
+      hokkaido: { pos: new THREE.Vector3(24, 11, -14),  target: new THREE.Vector3(14, 0.8, -24) },
+      kyushu:   { pos: new THREE.Vector3(-24, 12, 30),  target: new THREE.Vector3(-15, 0.5, 18) }
+    };
+
+    let targetCamPos = null;
+    let targetLookAt = null;
+
+    document.querySelectorAll('button[data-cam]').forEach(btn => {
       btn.addEventListener('click', () => {
-        presetBtns.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const val = parseFloat(btn.dataset.time);
-        timeSlider.value = val;
-        timeDisplay.textContent = formatHours(val);
-        updateEnvironment(val);
+        const p = presets[btn.dataset.cam];
+        if (p) {
+          targetCamPos = p.pos.clone();
+          targetLookAt = p.target.clone();
+        }
       });
     });
 
-    const waveSlider = document.getElementById('wave-slider');
-    const waveDisplay = document.getElementById('wave-display');
-    waveSlider.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value);
-      sharedUniforms.uWaveAmp.value = val;
-      waveDisplay.textContent = `${val.toFixed(1)}x`;
+    // ユーザーが手動操作したらカメラ補間を解除
+    controls.addEventListener('start', () => {
+      targetCamPos = null;
+      targetLookAt = null;
     });
 
-    const fogSlider = document.getElementById('fog-slider');
-    const fogDisplay = document.getElementById('fog-display');
-    fogSlider.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value);
-      scene.fog.density = val;
-      waterMat.uniforms.uFogDensity.value = val;
-      buildingShaderMat.uniforms.uFogDensity.value = val;
-      fogDisplay.textContent = val < 0.0012 ? 'Clear' : val < 0.0028 ? 'Normal' : 'Misty';
-    });
-
-    // 初期状態（夕暮れ）を適用
-    updateEnvironment(17.5);
-
     // =========================================================================
-    // 13. メインアニメーションループ
+    // 7. リサイズ＆アニメーションループ
     // =========================================================================
-    const clock = new THREE.Clock();
-    const fpsCounter = document.getElementById('fps-counter');
-    let frameCount = 0;
-    let lastFpsTime = performance.now();
-
-    function animate() {
-      requestAnimationFrame(animate);
-
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const elapsed = clock.getElapsedTime();
-      sharedUniforms.uTime.value = elapsed;
-
-      // 高速道路の車両ライト更新
-      for (let i = 0; i < carCount; i++) {
-        const c = carData[i];
-        c.xEast += c.speedEast * dt;
-        if (c.xEast > 430) c.xEast = -430;
-        dummy.position.set(c.xEast, 9.3, c.laneEast);
-        dummy.scale.set(1, 1, 1);
-        dummy.rotation.set(0, 0, 0);
-        dummy.updateMatrix();
-        eastCars.setMatrixAt(i, dummy.matrix);
-
-        c.xWest -= c.speedWest * dt;
-        if (c.xWest < -430) c.xWest = 430;
-        dummy.position.set(c.xWest, 9.3, c.laneWest);
-        dummy.updateMatrix();
-        westCars.setMatrixAt(i, dummy.matrix);
-      }
-      eastCars.instanceMatrix.needsUpdate = true;
-      westCars.instanceMatrix.needsUpdate = true;
-
-      // 沖合コンテナ船の航行＆波によるピッチング（縦揺れ）
-      sailingShip.position.x += 3.2 * dt;
-      if (sailingShip.position.x > 420) sailingShip.position.x = -420;
-      sailingShip.position.y = 0.2 + Math.sin(elapsed * 1.4) * 0.25 * sharedUniforms.uWaveAmp.value;
-      sailingShip.rotation.z = Math.sin(elapsed * 1.1) * 0.012 * sharedUniforms.uWaveAmp.value;
-
-      // 停泊中の船の微細な揺れ
-      dockedShip.position.y = 0.2 + Math.cos(elapsed * 1.5) * 0.15 * sharedUniforms.uWaveAmp.value;
-      dockedShip.rotation.z = Math.sin(elapsed * 1.3) * 0.008 * sharedUniforms.uWaveAmp.value;
-
-      // クレーン頂部の航空障害灯の点滅
-      const blink = Math.sin(elapsed * 4.5) > 0.2 ? 1 : 0;
-      beaconLights.forEach(b => {
-        b.visible = blink > 0;
-      });
-
-      controls.update();
-      composer.render();
-
-      // FPS計測
-      frameCount++;
-      const now = performance.now();
-      if (now - lastFpsTime >= 500) {
-        const fps = Math.round((frameCount * 1000) / (now - lastFpsTime));
-        fpsCounter.textContent = `FPS: ${fps}`;
-        frameCount = 0;
-        lastFpsTime = now;
-      }
-    }
-
-    // リサイズ対応
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
-      composer.setSize(window.innerWidth, window.innerHeight);
-      bloomPass.setSize(window.innerWidth, window.innerHeight);
     });
 
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+      uniforms.uTime.value = elapsed;
+
+      if (targetCamPos && targetLookAt) {
+        camera.position.lerp(targetCamPos, 0.06);
+        controls.target.lerp(targetLookAt, 0.06);
+        if (camera.position.distanceTo(targetCamPos) < 0.05) {
+          targetCamPos = null;
+          targetLookAt = null;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // 起動
+    loadGSIElevationTiles();
     animate();
   </script>
 </body>
