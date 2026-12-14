@@ -3,16 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Real-time 3D Japanese Archipelago - GLSL Shader Terrain</title>
+  <title>Photorealistic Procedural Forest - WebGL / GLSL</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
     body, html {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #02060d;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #e2e8f0;
+      background-color: #050806;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      user-select: none;
     }
     #canvas-container {
       width: 100%;
@@ -21,80 +25,80 @@
     }
     #ui-overlay {
       position: absolute;
-      top: 16px;
-      left: 16px;
-      background: rgba(10, 18, 30, 0.78);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 10px;
+      top: 20px;
+      left: 20px;
+      color: rgba(255, 255, 255, 0.9);
+      background: rgba(10, 18, 12, 0.55);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       padding: 16px 20px;
-      max-width: 340px;
-      pointer-events: auto;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      max-width: 300px;
+      z-index: 10;
     }
     h1 {
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
       margin-bottom: 4px;
-      color: #f8fafc;
+      color: #e8f5e9;
     }
-    p.subtitle {
+    p.desc {
       font-size: 11px;
-      color: #94a3b8;
-      margin-bottom: 14px;
+      color: rgba(255, 255, 255, 0.65);
       line-height: 1.4;
+      margin-bottom: 14px;
     }
     .control-group {
       margin-bottom: 12px;
     }
-    .control-group label {
+    .control-group:last-child {
+      margin-bottom: 0;
+    }
+    label {
       display: flex;
       justify-content: space-between;
-      font-size: 12px;
+      font-size: 11px;
       margin-bottom: 4px;
-      color: #cbd5e1;
+      color: rgba(255, 255, 255, 0.85);
     }
     input[type="range"] {
       width: 100%;
-      accent-color: #38bdf8;
+      accent-color: #81c784;
       cursor: pointer;
     }
-    .preset-buttons {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 6px;
-      margin-top: 10px;
-    }
-    button {
-      background: rgba(56, 189, 248, 0.15);
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      color: #e0f2fe;
-      padding: 6px 8px;
-      border-radius: 6px;
-      font-size: 11px;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    button:hover {
-      background: rgba(56, 189, 248, 0.35);
-    }
-    #loading-status {
-      margin-top: 10px;
-      font-size: 11px;
-      color: #38bdf8;
-    }
-    .credit {
+    .controls-hint {
       position: absolute;
-      bottom: 10px;
-      right: 14px;
+      bottom: 20px;
+      left: 20px;
+      color: rgba(255, 255, 255, 0.6);
       font-size: 11px;
-      color: rgba(255, 255, 255, 0.5);
-      pointer-events: auto;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 8px 14px;
+      border-radius: 20px;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
     }
-    .credit a { color: rgba(255, 255, 255, 0.75); text-decoration: none; }
+    #loading {
+      position: absolute;
+      inset: 0;
+      background: #050806;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #a5d6a7;
+      font-size: 14px;
+      letter-spacing: 0.1em;
+      z-index: 100;
+      transition: opacity 0.8s ease;
+    }
   </style>
-  <!-- Import Maps for Three.js via CDN (No Build Tools Required) -->
+
+  <!-- ES Module Shims & Import Map for Zero-Build Execution -->
+  <script async src="https://unpkg.com/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
   <script type="importmap">
     {
       "imports": {
@@ -105,555 +109,1006 @@
   </script>
 </head>
 <body>
+  <div id="loading">GENERATING PROCEDURAL ECOSYSTEM...</div>
+
   <div id="canvas-container"></div>
 
   <div id="ui-overlay">
-    <h1>日本列島 3D 地形シェーダー</h1>
-    <p class="subtitle">国土地理院 標高DEMタイル + カスタムGLSL大気・海洋・地形シェーダーによるリアルタイムレンダリング</p>
+    <h1>DEEP FOREST // GLSL</h1>
+    <p class="desc">プロシージャル地形・大気散乱・頂点風シェーダーによるリアルタイム森林シミュレーション</p>
 
     <div class="control-group">
-      <label><span>太陽高度 (時間帯)</span><span id="sun-val">15° (夕方)</span></label>
-      <input type="range" id="sun-elevation" min="-5" max="85" value="16" step="1">
-    </div>
-
-    <div class="control-group">
-      <label><span>標高強調倍率 (Exaggeration)</span><span id="exag-val">18.0x</span></label>
-      <input type="range" id="height-exag" min="1" max="40" value="18" step="0.5">
+      <label><span>太陽の高度 (時間帯)</span><span id="val-sun">朝霧 (18°)</span></label>
+      <input type="range" id="sun-elevation" min="2" max="65" step="0.5" value="18" />
     </div>
 
     <div class="control-group">
-      <label><span>積雪ライン (Snow Line)</span><span id="snow-val">1,900m</span></label>
-      <input type="range" id="snow-line" min="500" max="3800" value="1900" step="50">
+      <label><span>風の強さ (Wind Turbulence)</span><span id="val-wind">1.0</span></label>
+      <input type="range" id="wind-strength" min="0.0" max="3.0" step="0.1" value="1.0" />
     </div>
 
-    <div class="preset-buttons">
-      <button data-cam="japan">日本列島 全景</button>
-      <button data-cam="fuji">富士山・日本アルプス</button>
-      <button data-cam="hokkaido">北海道・知床</button>
-      <button data-cam="kyushu">九州・瀬戸内海</button>
+    <div class="control-group">
+      <label><span>霧の濃度 (Atmospheric Fog)</span><span id="val-fog">0.016</span></label>
+      <input type="range" id="fog-density" min="0.004" max="0.035" step="0.001" value="0.016" />
     </div>
-
-    <div id="loading-status">標高DEMデータを取得中...</div>
   </div>
 
-  <div class="credit">
-    Elevation Data: <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院 (GSI Japan DEM)</a>
+  <div class="controls-hint">
+    左ドラッグ: 視点回転 ／ 右ドラッグ: 平行移動 ／ ホイール: ズーム
   </div>
 
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-    // =========================================================================
-    // 1. シーン・カメラ・レンダラー初期設定
-    // =========================================================================
+    // ==========================================
+    // 1. 決定論的ノイズ関数 (地形・植生配置用)
+    // ==========================================
+    function hash(x, z) {
+      const h = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
+      return h - Math.floor(h);
+    }
+
+    function noise2D(x, z) {
+      const ix = Math.floor(x);
+      const iz = Math.floor(z);
+      const fx = x - ix;
+      const fz = z - iz;
+      const ux = fx * fx * (3.0 - 2.0 * fx);
+      const uz = fz * fz * (3.0 - 2.0 * fz);
+
+      const a = hash(ix, iz);
+      const b = hash(ix + 1, iz);
+      const c = hash(ix, iz + 1);
+      const d = hash(ix + 1, iz + 1);
+
+      return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+    }
+
+    function fbm(x, z, octaves = 5) {
+      let value = 0.0;
+      let amplitude = 0.5;
+      let frequency = 0.03;
+      for (let i = 0; i < octaves; i++) {
+        value += amplitude * noise2D(x * frequency, z * frequency);
+        frequency *= 2.05;
+        amplitude *= 0.48;
+      }
+      return value;
+    }
+
+    // 小川の流路と地形の高さを計算
+    function getRiverFactor(x, z) {
+      const curve = Math.sin(z * 0.045) * 14.0 + Math.cos(z * 0.02) * 8.0;
+      const dist = Math.abs(x - curve);
+      return Math.max(0, 1.0 - dist / 9.0);
+    }
+
+    function getTerrainHeight(x, z) {
+      const base = fbm(x, z, 5) * 14.0 - 3.5;
+      const detail = (noise2D(x * 0.3, z * 0.3) - 0.5) * 0.6;
+      const river = getRiverFactor(x, z);
+      // 川の部分を掘り下げる
+      const riverCarve = Math.pow(river, 1.8) * 5.2;
+      return base + detail - riverCarve;
+    }
+
+    // ==========================================
+    // 2. シーン・カメラ・レンダラー初期設定
+    // ==========================================
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
 
-    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 2000);
-    camera.position.set(18, 42, 55);
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 400);
+    camera.position.set(14, 5.5, 26);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.1;
     container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
-    controls.maxPolarAngle = Math.PI * 0.485; // 地面の下に潜らないよう制限
+    controls.maxPolarAngle = Math.PI * 0.485; // 地面の下に潜らないように制限
     controls.minDistance = 4;
-    controls.maxDistance = 160;
-    controls.target.set(0, 0, 2);
+    controls.maxDistance = 85;
+    controls.target.set(0, 3.0, -5);
 
-    // =========================================================================
-    // 2. 国土地理院 標高タイル (DEM) の取得と高精細ハイトマップ合成
-    // =========================================================================
-    // Zoom 6 のタイル範囲で日本列島全域 (北海道〜九州・南西諸島北部) をカバー
-    // X: 54..58 (5タイル), Y: 22..26 (5タイル) => 1280 x 1280 px の実標高データ
-    const ZOOM = 6;
-    const TILE_X_MIN = 54, TILE_X_MAX = 58;
-    const TILE_Y_MIN = 22, TILE_Y_MAX = 26;
-    const COLS = TILE_X_MAX - TILE_X_MIN + 1;
-    const ROWS = TILE_Y_MAX - TILE_Y_MIN + 1;
-    const TILE_SIZE = 256;
-
-    const widthPx = COLS * TILE_SIZE;
-    const heightPx = ROWS * TILE_SIZE;
-
-    // 標高値(メートル)を格納する Float32Array とテクスチャ生成
-    const elevationData = new Float32Array(widthPx * heightPx);
-    const heightTexture = new THREE.DataTexture(
-      elevationData,
-      widthPx,
-      heightPx,
-      THREE.RedFormat,
-      THREE.FloatType
-    );
-    heightTexture.minFilter = THREE.LinearFilter;
-    heightTexture.magFilter = THREE.LinearFilter;
-    heightTexture.wrapS = THREE.ClampToEdgeWrapping;
-    heightTexture.wrapT = THREE.ClampToEdgeWrapping;
-
-    async function loadGSIElevationTiles() {
-      const statusEl = document.getElementById('loading-status');
-      let loadedCount = 0;
-      const totalTiles = COLS * ROWS;
-
-      const promises = [];
-
-      for (let ty = TILE_Y_MIN; ty <= TILE_Y_MAX; ty++) {
-        for (let tx = TILE_X_MIN; tx <= TILE_X_MAX; tx++) {
-          const url = `https://cyberjapandata.gsi.go.jp/xyz/dem_png/${ZOOM}/${tx}/${ty}.png`;
-          const p = fetch(url)
-            .then(res => {
-              if (!res.ok) throw new Error('Tile not found');
-              return res.blob();
-            })
-            .then(blob => createImageBitmap(blob))
-            .then(bitmap => {
-              const canvas = document.createElement('canvas');
-              canvas.width = TILE_SIZE;
-              canvas.height = TILE_SIZE;
-              const ctx = canvas.getContext('2d');
-              ctx.drawImage(bitmap, 0, 0);
-              const imgData = ctx.getImageData(0, 0, TILE_SIZE, TILE_SIZE).data;
-
-              const offsetX = (tx - TILE_X_MIN) * TILE_SIZE;
-              const offsetY = (ty - TILE_Y_MIN) * TILE_SIZE;
-
-              for (let y = 0; y < TILE_SIZE; y++) {
-                for (let x = 0; x < TILE_SIZE; x++) {
-                  const idx = (y * TILE_SIZE + x) * 4;
-                  const r = imgData[idx];
-                  const g = imgData[idx + 1];
-                  const b = imgData[idx + 2];
-
-                  // 国土地理院 標高PNG仕様に基づくデコード式
-                  // x = 2^16 * R + 2^8 * G + B
-                  // 無効値 (海域): (128, 0, 0) => x = 8388608
-                  let h = 0.0;
-                  const xVal = (r << 16) + (g << 8) + b;
-                  if (xVal === 8388608) {
-                    h = -15.0; // 海域（海岸線のエッジを滑らかにするためマイナス値に設定）
-                  } else if (xVal < 8388608) {
-                    h = xVal * 0.01;
-                  } else {
-                    h = (xVal - 16777216) * 0.01;
-                  }
-
-                  // DataTextureはY軸が下から上のため反転して格納
-                  const destY = (heightPx - 1) - (offsetY + y);
-                  const destX = offsetX + x;
-                  elevationData[destY * widthPx + destX] = h;
-                }
-              }
-              loadedCount++;
-              statusEl.textContent = `標高DEMタイル読込中... (${loadedCount}/${totalTiles})`;
-            })
-            .catch(() => {
-              // 海洋タイル等で404が返る場合はすべて海域(-15m)として処理
-              const offsetX = (tx - TILE_X_MIN) * TILE_SIZE;
-              const offsetY = (ty - TILE_Y_MIN) * TILE_SIZE;
-              for (let y = 0; y < TILE_SIZE; y++) {
-                for (let x = 0; x < TILE_SIZE; x++) {
-                  const destY = (heightPx - 1) - (offsetY + y);
-                  const destX = offsetX + x;
-                  elevationData[destY * widthPx + destX] = -15.0;
-                }
-              }
-              loadedCount++;
-            });
-
-          promises.push(p);
-        }
-      }
-
-      await Promise.all(promises);
-      heightTexture.needsUpdate = true;
-      statusEl.textContent = '実標高DEMデータ適用完了 (GSI Zoom 6 / 1280×1280)';
-      setTimeout(() => { statusEl.style.color = '#4ade80'; }, 300);
-    }
-
-    // =========================================================================
-    // 3. 共有ユニフォーム変数
-    // =========================================================================
-    const uniforms = {
-      uHeightMap: { value: heightTexture },
-      uTexelSize: { value: new THREE.Vector2(1.0 / widthPx, 1.0 / heightPx) },
-      uExaggeration: { value: 18.0 },
-      uSnowLine: { value: 1900.0 },
-      uSunDir: { value: new THREE.Vector3(0.6, 0.28, -0.7).normalize() },
-      uTime: { value: 0.0 }
+    // 共通シェーダーユニフォーム
+    const sharedUniforms = {
+      uTime: { value: 0 },
+      uWindStrength: { value: 1.0 },
+      uSunDirection: { value: new THREE.Vector3(0.5, 0.3, -0.8).normalize() },
+      uSunColor: { value: new THREE.Color(0xfff0d4) },
+      uSkyTopColor: { value: new THREE.Color(0x1b365d) },
+      uSkyHorizonColor: { value: new THREE.Color(0xd8e6df) }
     };
 
-    // =========================================================================
-    // 4. 大気散乱スカイドームシェーダー (Rayleigh / Mie Scattering 近似)
-    // =========================================================================
-    const skyGeo = new THREE.SphereGeometry(600, 48, 32);
+    // ==========================================
+    // 3. カスタム大気散乱スカイドーム (GLSL)
+    // ==========================================
+    const skyGeo = new THREE.SphereGeometry(280, 32, 32);
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       uniforms: {
-        uSunDir: uniforms.uSunDir
+        uSunDirection: sharedUniforms.uSunDirection,
+        uSunColor: sharedUniforms.uSunColor,
+        uTopColor: sharedUniforms.uSkyTopColor,
+        uHorizonColor: sharedUniforms.uSkyHorizonColor
       },
-      vertexShader: /* glsl */`
-        varying vec3 vWorldPos;
+      vertexShader: `
+        varying vec3 vWorldPosition;
         void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorldPos = wp.xyz;
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: /* glsl */`
-        varying vec3 vWorldPos;
-        uniform vec3 uSunDir;
-
-        void main() {
-          vec3 dir = normalize(vWorldPos);
-          float elevation = max(dir.y, 0.0);
-          float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-
-          // 太陽高度に応じた空のグラデーション変化
-          float sunHeight = clamp(uSunDir.y * 2.5, 0.0, 1.0);
-          vec3 dayZenith = vec3(0.08, 0.26, 0.58);
-          vec3 dayHorizon = vec3(0.55, 0.75, 0.92);
-
-          vec3 sunsetZenith = vec3(0.06, 0.12, 0.28);
-          vec3 sunsetHorizon = vec3(0.95, 0.42, 0.18);
-
-          vec3 zenithColor = mix(sunsetZenith, dayZenith, sunHeight);
-          vec3 horizonColor = mix(sunsetHorizon, dayHorizon, sunHeight);
-
-          vec3 skyColor = mix(horizonColor, zenithColor, pow(elevation, 0.55));
-
-          // ミー散乱 (太陽周辺の輝き)
-          float mie = pow(sunDot, 16.0) * 0.45 + pow(sunDot, 256.0) * 1.8;
-          vec3 sunTint = mix(vec3(1.0, 0.55, 0.2), vec3(1.0, 0.96, 0.88), sunHeight);
-          skyColor += sunTint * mie;
-
-          gl_FragColor = vec4(skyColor, 1.0);
-        }
-      `
-    });
-    scene.add(new THREE.Mesh(skyGeo, skyMat));
-
-    // =========================================================================
-    // 5. 日本列島 地形・海洋統合カスタムシェーダーメッシュ
-    // =========================================================================
-    // 高密度分割メッシュ (768 x 768 = 約118万ポリゴン)
-    const terrainGeo = new THREE.PlaneGeometry(100, 100, 768, 768);
-    terrainGeo.rotateX(-Math.PI / 2);
-
-    const terrainMat = new THREE.ShaderMaterial({
-      uniforms: uniforms,
-      vertexShader: /* glsl */`
-        uniform sampler2D uHeightMap;
-        uniform float uExaggeration;
-
-        varying vec2 vUv;
-        varying float vElevation;
-        varying vec3 vWorldPos;
-
-        void main() {
-          vUv = uv;
-          float h = texture2D(uHeightMap, uv).r;
-          vElevation = h;
-
-          vec3 pos = position;
-          // 陸地のみ標高に応じて隆起させる (メートル -> シーン単位換算)
-          float disp = max(h, 0.0) * 0.00018 * uExaggeration;
-          pos.y += disp;
-
-          vec4 worldPosition = modelMatrix * vec4(pos, 1.0);
-          vWorldPos = worldPosition.xyz;
+          vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+          vWorldPosition = worldPosition.xyz;
           gl_Position = projectionMatrix * viewMatrix * worldPosition;
         }
       `,
-      fragmentShader: /* glsl */`
-        uniform sampler2D uHeightMap;
-        uniform vec2 uTexelSize;
-        uniform float uExaggeration;
-        uniform float uSnowLine;
-        uniform vec3 uSunDir;
-        uniform float uTime;
+      fragmentShader: `
+        uniform vec3 uSunDirection;
+        uniform vec3 uSunColor;
+        uniform vec3 uTopColor;
+        uniform vec3 uHorizonColor;
+        varying vec3 vWorldPosition;
 
-        varying vec2 vUv;
-        varying float vElevation;
+        void main() {
+          vec3 viewDir = normalize(vWorldPosition);
+          float h = clamp(viewDir.y, 0.0, 1.0);
+
+          // レイリー散乱風のグラデーション
+          vec3 sky = mix(uHorizonColor, uTopColor, pow(h, 0.55));
+
+          // ミー散乱（太陽周辺の強い輝き・木漏れ日の源）
+          float sunAmt = max(dot(viewDir, normalize(uSunDirection)), 0.0);
+          sky += uSunColor * pow(sunAmt, 12.0) * 0.35;
+          sky += uSunColor * pow(sunAmt, 256.0) * 2.5;
+
+          gl_FragColor = vec4(sky, 1.0);
+        }
+      `
+    });
+    const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+    scene.add(skyMesh);
+
+    // フォグ設定
+    const fog = new THREE.FogExp2(0xd8e6df, 0.016);
+    scene.fog = fog;
+
+    // ==========================================
+    // 4. ライティング (太陽光 + 半球環境光)
+    // ==========================================
+    const sunLight = new THREE.DirectionalLight(0xfff0d4, 3.2);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 160;
+    const d = 55;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const hemiLight = new THREE.HemisphereLight(0xa8c6df, 0x26331e, 0.85);
+    scene.add(hemiLight);
+
+    // ==========================================
+    // 5. プロシージャルテクスチャ生成 (樹皮・地面凹凸)
+    // ==========================================
+    function createBarkTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#3d3126';
+      ctx.fillRect(0, 0, 256, 256);
+
+      for (let i = 0; i < 1800; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        const w = 1 + Math.random() * 3;
+        const h = 15 + Math.random() * 45;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(20, 15, 10, 0.45)' : 'rgba(95, 82, 65, 0.3)';
+        ctx.fillRect(x, y, w, h);
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 6);
+      return tex;
+    }
+    const barkTexture = createBarkTexture();
+
+    // ==========================================
+    // 6. カスタムPBRシェーダー地形 (苔・土・落ち葉のブレンド)
+    // ==========================================
+    const terrainSize = 180;
+    const terrainSegs = 220;
+    const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, terrainSegs, terrainSegs);
+    terrainGeo.rotateX(-Math.PI / 2);
+
+    const posAttr = terrainGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const x = posAttr.getX(i);
+      const z = posAttr.getZ(i);
+      posAttr.setY(i, getTerrainHeight(x, z));
+    }
+    terrainGeo.computeVertexNormals();
+
+    const terrainMat = new THREE.MeshStandardMaterial({
+      roughness: 0.92,
+      metalness: 0.02,
+    });
+
+    // StandardMaterialのシェーダーを拡張し、プロシージャルな地面ディテールを注入
+    terrainMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          varying vec3 vCustomWorldPos;
+          varying vec3 vCustomNormal;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vCustomWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          vCustomNormal = normalize(mat3(modelMatrix) * objectNormal);`
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          varying vec3 vCustomWorldPos;
+          varying vec3 vCustomNormal;
+
+          float hash21(vec2 p) {
+            p = fract(p * vec2(123.34, 456.21));
+            p += dot(p, p + 45.32);
+            return fract(p.x * p.y);
+          }
+          float vnoise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+              mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+              f.y
+            );
+          }`
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          float n1 = vnoise(vCustomWorldPos.xz * 0.45);
+          float n2 = vnoise(vCustomWorldPos.xz * 3.5);
+          float micro = vnoise(vCustomWorldPos.xz * 18.0);
+
+          vec3 mossColor = vec3(0.09, 0.19, 0.06);
+          vec3 richMoss = vec3(0.15, 0.28, 0.08);
+          vec3 soilColor = vec3(0.14, 0.10, 0.07);
+          vec3 wetMud = vec3(0.05, 0.04, 0.03);
+          vec3 leafLitter = vec3(0.24, 0.14, 0.06);
+
+          // 傾斜とノイズによる苔と土のブレンド
+          float slope = 1.0 - clamp(vCustomNormal.y, 0.0, 1.0);
+          float mossMask = smoothstep(0.25, 0.65, n1 + n2 * 0.3 - slope * 1.8);
+          vec3 groundCol = mix(soilColor, mix(mossColor, richMoss, n2), mossMask);
+
+          // 落ち葉のパッチ
+          float leafMask = smoothstep(0.62, 0.85, vnoise(vCustomWorldPos.xz * 0.8 + 12.0));
+          groundCol = mix(groundCol, leafLitter, leafMask * 0.65);
+
+          // 水辺（標高が低い場所）は濡れた暗い土にする
+          float wetness = 1.0 - smoothstep(-1.6, -0.6, vCustomWorldPos.y);
+          groundCol = mix(groundCol, wetMud, wetness * 0.85);
+
+          // マイクロディテールによる陰影
+          groundCol *= (0.78 + 0.42 * micro);
+          diffuseColor.rgb = groundCol;`
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+          float waterEdge = 1.0 - smoothstep(-1.6, -0.7, vCustomWorldPos.y);
+          roughnessFactor = mix(0.92, 0.18, waterEdge);`
+        );
+    };
+
+    const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    terrainMesh.receiveShadow = true;
+    scene.add(terrainMesh);
+
+    // ==========================================
+    // 7. プロシージャル小川シェーダー (GLSL)
+    // ==========================================
+    const waterGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, 128, 128);
+    waterGeo.rotateX(-Math.PI / 2);
+
+    const waterMat = new THREE.ShaderMaterial({
+      transparent: true,
+      uniforms: {
+        uTime: sharedUniforms.uTime,
+        uSunDirection: sharedUniforms.uSunDirection,
+        uSunColor: sharedUniforms.uSunColor,
+        uSkyHorizonColor: sharedUniforms.uSkyHorizonColor,
+        uFogColor: { value: fog.color },
+        uFogDensity: { value: fog.density }
+      },
+      vertexShader: `
         varying vec3 vWorldPos;
+        varying float vFogDepth;
+        void main() {
+          vec4 worldPos = modelMatrix * vec4(position, 1.0);
+          vWorldPos = worldPos.xyz;
+          vec4 mvPosition = viewMatrix * worldPos;
+          vFogDepth = -mvPosition.z;
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uSunDirection;
+        uniform vec3 uSunColor;
+        uniform vec3 uSkyHorizonColor;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        varying vec3 vWorldPos;
+        varying float vFogDepth;
 
-        // プロシージャルFBMノイズ（地形の微細な岩肌・植生・波のディテール生成用）
+        // 波紋用のノイズ
         float hash(vec2 p) {
-          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
         }
         float noise(vec2 p) {
           vec2 i = floor(p);
           vec2 f = fract(p);
-          vec2 u = f * f * (3.0 - 2.0 * f);
+          f = f * f * (3.0 - 2.0 * f);
           return mix(
-            mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-            u.y
+            mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+            f.y
           );
-        }
-        float fbm(vec2 p) {
-          float v = 0.0;
-          float a = 0.5;
-          mat2 rot = mat2(cos(0.5), sin(0.5), -sin(0.5), cos(0.5));
-          for (int i = 0; i < 5; i++) {
-            v += a * noise(p);
-            p = rot * p * 2.05;
-            a *= 0.5;
-          }
-          return v;
-        }
-
-        // 周囲8ピクセルの標高差から高精度な法線ベクトルを算出 (Sobelフィルタ)
-        vec3 calculateTerrainNormal(vec2 uv) {
-          float scale = 0.00018 * uExaggeration;
-          float tl = max(texture2D(uHeightMap, uv + vec2(-uTexelSize.x,  uTexelSize.y)).r, 0.0) * scale;
-          float t  = max(texture2D(uHeightMap, uv + vec2( 0.0,           uTexelSize.y)).r, 0.0) * scale;
-          float tr = max(texture2D(uHeightMap, uv + vec2( uTexelSize.x,  uTexelSize.y)).r, 0.0) * scale;
-          float l  = max(texture2D(uHeightMap, uv + vec2(-uTexelSize.x,  0.0)).r, 0.0) * scale;
-          float r  = max(texture2D(uHeightMap, uv + vec2( uTexelSize.x,  0.0)).r, 0.0) * scale;
-          float bl = max(texture2D(uHeightMap, uv + vec2(-uTexelSize.x, -uTexelSize.y)).r, 0.0) * scale;
-          float b  = max(texture2D(uHeightMap, uv + vec2( 0.0,          -uTexelSize.y)).r, 0.0) * scale;
-          float br = max(texture2D(uHeightMap, uv + vec2( uTexelSize.x, -uTexelSize.y)).r, 0.0) * scale;
-
-          float dX = (tr + 2.0 * r + br) - (tl + 2.0 * l + bl);
-          float dZ = (bl + 2.0 * b + br) - (tl + 2.0 * t + tr);
-          float pixelWorldDist = 100.0 * uTexelSize.x;
-
-          return normalize(vec3(-dX, 2.0 * pixelWorldDist, -dZ));
         }
 
         void main() {
+          vec2 uv = vWorldPos.xz;
+          // 流れる水の法線計算
+          float t = uTime * 1.4;
+          float n1 = noise(uv * 1.8 + vec2(0.0, -t));
+          float n2 = noise(uv * 4.2 + vec2(t * 0.4, -t * 1.6));
+          float wave = (n1 + n2 * 0.5) / 1.5;
+
+          vec3 normal = normalize(vec3(
+            (noise(uv * 3.0 + vec2(0.1, -t)) - wave) * 1.8,
+            1.0,
+            (noise(uv * 3.0 + vec2(0.0, 0.1 - t)) - wave) * 1.8
+          ));
+
           vec3 viewDir = normalize(cameraPosition - vWorldPos);
-          vec3 sunDir = normalize(uSunDir);
-          float detailNoise = fbm(vUv * 180.0);
-          float macroNoise = fbm(vUv * 35.0);
+          float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 4.0);
 
-          // =========================================================
-          // A. 海洋・沿岸域のレンダリング (vElevation <= 0.0)
-          // =========================================================
-          if (vElevation <= 0.0) {
-            // 海岸線からの擬似水深（周囲の標高をサンプリングして浅瀬の透明度を表現）
-            float nearLand = 0.0;
-            nearLand += max(texture2D(uHeightMap, vUv + vec2(uTexelSize.x * 2.0, 0.0)).r, 0.0);
-            nearLand += max(texture2D(uHeightMap, vUv - vec2(uTexelSize.x * 2.0, 0.0)).r, 0.0);
-            nearLand += max(texture2D(uHeightMap, vUv + vec2(0.0, uTexelSize.y * 2.0)).r, 0.0);
-            nearLand += max(texture2D(uHeightMap, vUv - vec2(0.0, uTexelSize.y * 2.0)).r, 0.0);
-            float shallowFactor = clamp(nearLand * 0.02, 0.0, 1.0);
+          // 太陽のスペキュラ反射
+          vec3 halfDir = normalize(normalize(uSunDirection) + viewDir);
+          float spec = pow(max(dot(normal, halfDir), 0.0), 180.0);
 
-            // 動的な波の法線摂動
-            vec2 waveUv1 = vUv * 260.0 + vec2(uTime * 0.15, uTime * 0.1);
-            vec2 waveUv2 = vUv * 520.0 - vec2(uTime * 0.12, -uTime * 0.18);
-            float w1 = fbm(waveUv1);
-            float w2 = fbm(waveUv2);
-            vec3 waterNormal = normalize(vec3((w1 - 0.5) * 0.12, 1.0, (w2 - 0.5) * 0.12));
+          vec3 deepWater = vec3(0.02, 0.06, 0.05);
+          vec3 skyReflect = uSkyHorizonColor * 0.75;
+          vec3 waterCol = mix(deepWater, skyReflect, clamp(fresnel * 1.2 + 0.15, 0.0, 1.0));
+          waterCol += uSunColor * spec * 2.8;
 
-            // フレネル反射 (Schlick近似)
-            float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(viewDir, waterNormal), 0.0), 5.0);
+          // 指数フォグの適用
+          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+          waterCol = mix(waterCol, uFogColor, clamp(fogFactor, 0.0, 1.0));
 
-            // 深海(黒潮・日本海)と浅瀬(エメラルドグリーン)のブレンド
-            vec3 deepOcean = vec3(0.012, 0.045, 0.11);
-            vec3 shallowWater = vec3(0.04, 0.25, 0.34);
-            vec3 waterBase = mix(deepOcean, shallowWater, shallowFactor);
+          gl_FragColor = vec4(waterCol, 0.86);
+        }
+      `
+    });
+    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.position.y = -1.35;
+    scene.add(waterMesh);
 
-            // 太陽光の鏡面反射 (Specular Glint)
-            vec3 halfVec = normalize(sunDir + viewDir);
-            float spec = pow(max(dot(waterNormal, halfVec), 0.0), 280.0) * 2.2;
+    // ==========================================
+    // 8. 高精細プロシージャル樹木生成 (枝 + 葉クラスター)
+    // ==========================================
+    function createTreeGeometry() {
+      const trunkGeos = [];
+      const foliageGeos = [];
 
-            // 空色の環境反射
-            vec3 skyReflect = mix(vec3(0.45, 0.25, 0.15), vec3(0.45, 0.68, 0.90), clamp(sunDir.y * 2.5, 0.0, 1.0));
-            vec3 oceanColor = mix(waterBase, skyReflect, fresnel * 0.65) + vec3(1.0, 0.92, 0.8) * spec * max(sunDir.y + 0.1, 0.0);
+      // 幹と主枝を再帰的に生成
+      function addBranch(start, dir, length, radiusBottom, radiusTop, depth) {
+        const end = start.clone().addScaledVector(dir, length);
+        const mid = start.clone().lerp(end, 0.5);
 
-            // 海岸線の白波（サーフライン）
-            float surf = smoothstep(0.35, 0.95, shallowFactor) * smoothstep(0.45, 0.65, sin(uTime * 2.5 + detailNoise * 12.0));
-            oceanColor = mix(oceanColor, vec3(0.75, 0.85, 0.92), surf * 0.35);
+        const segs = depth === 0 ? 10 : 6;
+        const cyl = new THREE.CylinderGeometry(radiusTop, radiusBottom, length, segs, 1);
 
-            // 距離フォグ (大気遠近法)
-            float dist = length(cameraPosition - vWorldPos);
-            float fogFactor = 1.0 - exp(-pow(dist * 0.0055, 2.0));
-            vec3 fogColor = mix(vec3(0.85, 0.45, 0.25), vec3(0.62, 0.78, 0.92), clamp(sunDir.y * 2.5, 0.0, 1.0));
-            oceanColor = mix(oceanColor, fogColor, clamp(fogFactor, 0.0, 1.0));
+        const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+        cyl.applyQuaternion(quat);
+        cyl.translate(mid.x, mid.y, mid.z);
+        trunkGeos.push(cyl);
 
-            gl_FragColor = vec4(oceanColor, 1.0);
-            return;
+        if (depth >= 2) {
+          // 枝先にボリュームのある葉のクラスター（有機的に変形した二十面体）を配置
+          const leafClusterCount = depth === 2 ? 2 : 3;
+          for (let i = 0; i < leafClusterCount; i++) {
+            const leafGeo = new THREE.IcosahedronGeometry(1.15 - depth * 0.15 + Math.random() * 0.4, 1);
+            const lPos = leafGeo.attributes.position;
+            const v = new THREE.Vector3();
+            for (let k = 0; k < lPos.count; k++) {
+              v.fromBufferAttribute(lPos, k);
+              // 葉の房らしい凹凸と扁平化
+              const n = 0.75 + 0.45 * Math.sin(v.x * 3.0 + i) * Math.cos(v.z * 3.0);
+              v.multiplyScalar(n);
+              v.y *= 0.72;
+              lPos.setXYZ(k, v.x, v.y, v.z);
+            }
+            leafGeo.computeVertexNormals();
+            leafGeo.translate(
+              end.x + (Math.random() - 0.5) * 1.1,
+              end.y + (Math.random() - 0.3) * 0.7,
+              end.z + (Math.random() - 0.5) * 1.1
+            );
+            foliageGeos.push(leafGeo);
           }
+        }
 
-          // =========================================================
-          // B. 陸地・山岳のレンダリング (vElevation > 0.0)
-          // =========================================================
-          vec3 normal = calculateTerrainNormal(vUv);
-          // 微細な地形の凹凸を法線に付加
-          normal = normalize(normal + vec3((detailNoise - 0.5) * 0.18, 0.0, (macroNoise - 0.5) * 0.18));
+        if (depth < 3) {
+          const branchCount = depth === 0 ? 4 : 3;
+          for (let i = 0; i < branchCount; i++) {
+            const angle = (i / branchCount) * Math.PI * 2 + Math.random() * 0.8;
+            const spread = 0.45 + Math.random() * 0.35;
+            const newDir = new THREE.Vector3(
+              dir.x + Math.cos(angle) * spread,
+              dir.y * (0.75 + Math.random() * 0.2),
+              dir.z + Math.sin(angle) * spread
+            ).normalize();
 
-          // 傾斜度 (0.0 = 垂直の崖, 1.0 = 平坦)
-          float slope = clamp(normal.y, 0.0, 1.0);
-          float h = vElevation + (detailNoise - 0.5) * 140.0;
+            const spawnPoint = start.clone().lerp(end, 0.65 + Math.random() * 0.35);
+            addBranch(
+              spawnPoint,
+              newDir,
+              length * (0.65 + Math.random() * 0.15),
+              radiusTop * 0.85,
+              radiusTop * 0.45,
+              depth + 1
+            );
+          }
+        }
+      }
 
-          // 1. 平野・都市域・水田 (低標高かつ平坦なエリア)
-          vec3 coastalUrban = vec3(0.24, 0.25, 0.24); // 関東平野・濃尾平野・大阪平野の都市色
-          vec3 lowlandGreen = vec3(0.11, 0.24, 0.09); // 農地・里山
-          float urbanMask = smoothstep(45.0, 5.0, vElevation) * smoothstep(0.96, 0.995, slope) * smoothstep(0.35, 0.65, macroNoise);
-          vec3 baseAlbedo = mix(lowlandGreen, coastalUrban, urbanMask * 0.65);
+      addBranch(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.03, 1, -0.02).normalize(), 4.2, 0.38, 0.22, 0);
 
-          // 2. 森林帯 (照葉樹林〜ブナ・針葉樹林)
-          vec3 deepForest = vec3(0.055, 0.145, 0.05);
-          vec3 alpineShrub = vec3(0.16, 0.22, 0.09);
-          float forestMask = smoothstep(30.0, 220.0, h);
-          baseAlbedo = mix(baseAlbedo, deepForest, forestMask);
+      // ジオメトリ結合ヘルパー
+      function mergeBufferGeometries(geos) {
+        let totalVerts = 0;
+        let totalIndices = 0;
+        geos.forEach(g => {
+          totalVerts += g.attributes.position.count;
+          totalIndices += g.index ? g.index.count : g.attributes.position.count;
+        });
 
-          float highForestMask = smoothstep(900.0, 1750.0, h);
-          baseAlbedo = mix(baseAlbedo, alpineShrub, highForestMask);
+        const positions = new Float32Array(totalVerts * 3);
+        const normals = new Float32Array(totalVerts * 3);
+        const uvs = new Float32Array(totalVerts * 2);
+        const indices = new Uint32Array(totalIndices);
 
-          // 3. 急斜面・岩肌・火山岩 (傾斜がきつい場所や森林限界以上は岩が露出)
-          vec3 rockColor = mix(vec3(0.22, 0.20, 0.19), vec3(0.34, 0.31, 0.29), detailNoise);
-          float rockSlopeMask = 1.0 - smoothstep(0.68, 0.88, slope);
-          float alpineRockMask = smoothstep(1800.0, 2500.0, h);
-          baseAlbedo = mix(baseAlbedo, rockColor, clamp(rockSlopeMask + alpineRockMask * 0.75, 0.0, 1.0));
+        let vOffset = 0;
+        let iOffset = 0;
 
-          // 4. 冠雪 (標高 + 緯度補正 + 斜面緩やかさで積雪をリアルに分布)
-          // vUv.y が高いほど北（北海道・東北）なので雪線を下げる
-          float latitudeOffset = (vUv.y - 0.45) * 1100.0;
-          float effectiveSnowLine = uSnowLine - latitudeOffset + (detailNoise - 0.5) * 280.0;
-          float snowAltitudeMask = smoothstep(effectiveSnowLine - 150.0, effectiveSnowLine + 250.0, vElevation);
-          float snowSlopeMask = smoothstep(0.55, 0.82, slope); // 垂直の崖には雪が積もりにくい
-          float snowFactor = snowAltitudeMask * snowSlopeMask;
+        geos.forEach(g => {
+          const pos = g.attributes.position.array;
+          const norm = g.attributes.normal.array;
+          const uv = g.attributes.uv ? g.attributes.uv.array : new Float32Array((pos.length / 3) * 2);
 
-          vec3 snowColor = vec3(0.94, 0.96, 0.99);
-          baseAlbedo = mix(baseAlbedo, snowColor, snowFactor);
+          positions.set(pos, vOffset * 3);
+          normals.set(norm, vOffset * 3);
+          uvs.set(uv, vOffset * 2);
 
-          // ライティング計算 (拡散光 + 環境光 + 擬似AO)
-          float NdotL = max(dot(normal, sunDir), 0.0);
-          float sunHeight = clamp(sunDir.y * 2.5, 0.0, 1.0);
-          vec3 sunLightColor = mix(vec3(1.0, 0.48, 0.22), vec3(1.0, 0.96, 0.90), sunHeight);
+          if (g.index) {
+            const idx = g.index.array;
+            for (let i = 0; i < idx.length; i++) {
+              indices[iOffset + i] = idx[i] + vOffset;
+            }
+            iOffset += idx.length;
+          } else {
+            for (let i = 0; i < pos.length / 3; i++) {
+              indices[iOffset + i] = i + vOffset;
+            }
+            iOffset += pos.length / 3;
+          }
+          vOffset += pos.length / 3;
+        });
 
-          // 空からの環境光（谷間は暗く、尾根は明るくする擬似アンビエントオクルージョン）
-          float ao = clamp(0.45 + 0.55 * slope, 0.3, 1.0);
-          vec3 skyAmbient = mix(vec3(0.18, 0.22, 0.32), vec3(0.32, 0.44, 0.62), sunHeight) * ao;
+        const merged = new THREE.BufferGeometry();
+        merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+        merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        merged.setIndex(new THREE.BufferAttribute(indices, 1));
+        return merged;
+      }
 
-          // 雪面のスペキュラハイライト
-          vec3 halfVec = normalize(sunDir + viewDir);
-          float snowSpec = pow(max(dot(normal, halfVec), 0.0), 32.0) * snowFactor * 0.35;
+      return {
+        trunkGeo: mergeBufferGeometries(trunkGeos),
+        foliageGeo: mergeBufferGeometries(foliageGeos)
+      };
+    }
 
-          vec3 litColor = baseAlbedo * (sunLightColor * NdotL * 1.45 + skyAmbient) + sunLightColor * snowSpec;
+    const { trunkGeo, foliageGeo } = createTreeGeometry();
 
-          // 大気遠近法フォグ
-          float dist = length(cameraPosition - vWorldPos);
-          float fogFactor = 1.0 - exp(-pow(dist * 0.0055, 2.0));
-          vec3 fogColor = mix(vec3(0.85, 0.45, 0.25), vec3(0.62, 0.78, 0.92), sunHeight);
-          vec3 finalColor = mix(litColor, fogColor, clamp(fogFactor, 0.0, 1.0));
+    // 樹皮マテリアル（根元に苔をブレンドするカスタムシェーダー）
+    const trunkMat = new THREE.MeshStandardMaterial({
+      map: barkTexture,
+      roughness: 0.9,
+      metalness: 0.0
+    });
+    trunkMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\nvarying float vLocalY;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLocalY = position.y;`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nvarying float vLocalY;`)
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          float rootMoss = 1.0 - smoothstep(0.2, 2.2, vLocalY);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.18, 0.05), rootMoss * 0.75);`
+        );
+    };
 
-          gl_FragColor = vec4(finalColor, 1.0);
+    // 葉のマテリアル（風による頂点揺れ + サブサーフェス散乱風の透過光）
+    const foliageMat = new THREE.MeshStandardMaterial({
+      color: 0x2d5a1e,
+      roughness: 0.75,
+      metalness: 0.02
+    });
+    foliageMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = sharedUniforms.uTime;
+      shader.uniforms.uWindStrength = sharedUniforms.uWindStrength;
+      shader.uniforms.uSunDirection = sharedUniforms.uSunDirection;
+      shader.uniforms.uSunColor = sharedUniforms.uSunColor;
+
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform float uTime;
+          uniform float uWindStrength;
+          varying vec3 vLeafWorldPos;
+          varying float vLeafHeight;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vec4 instWorld = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            instWorld = instanceMatrix * instWorld;
+          #endif
+          instWorld = modelMatrix * instWorld;
+
+          // 風による有機的な揺れ（上部の葉ほど大きく揺れる）
+          float heightFactor = clamp((position.y - 2.0) * 0.2, 0.0, 1.5);
+          float gust = sin(uTime * 1.8 + instWorld.x * 0.35 + instWorld.z * 0.25)
+                     + cos(uTime * 2.9 + instWorld.z * 0.6) * 0.4;
+          transformed.x += gust * 0.14 * heightFactor * uWindStrength;
+          transformed.z += sin(uTime * 2.1 + instWorld.x * 0.5) * 0.1 * heightFactor * uWindStrength;
+
+          vLeafWorldPos = instWorld.xyz;
+          vLeafHeight = position.y;`
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform vec3 uSunDirection;
+          uniform vec3 uSunColor;
+          varying vec3 vLeafWorldPos;
+          varying float vLeafHeight;`
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          // 葉の個体差と太陽光の透過（トランスルーセント）表現
+          float variation = sin(vLeafWorldPos.x * 0.7) * cos(vLeafWorldPos.z * 0.7) * 0.5 + 0.5;
+          vec3 deepGreen = vec3(0.08, 0.22, 0.06);
+          vec3 sunlitGreen = vec3(0.26, 0.45, 0.11);
+          float canopyTop = smoothstep(3.0, 8.5, vLeafHeight);
+          diffuseColor.rgb = mix(deepGreen, sunlitGreen, clamp(canopyTop * 0.7 + variation * 0.3, 0.0, 1.0));`
+        );
+    };
+
+    // 木をインスタンス配置 (240本)
+    const treeCount = 240;
+    const trunkInstanced = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
+    const foliageInstanced = new THREE.InstancedMesh(foliageGeo, foliageMat, treeCount);
+    trunkInstanced.castShadow = true;
+    trunkInstanced.receiveShadow = true;
+    foliageInstanced.castShadow = true;
+    foliageInstanced.receiveShadow = true;
+
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    let placedTrees = 0;
+
+    for (let i = 0; i < 1200 && placedTrees < treeCount; i++) {
+      const x = (Math.random() - 0.5) * 150;
+      const z = (Math.random() - 0.5) * 150;
+
+      // カメラの初期位置付近と川の中を避ける
+      const distToCam = Math.hypot(x - 14, z - 24);
+      const river = getRiverFactor(x, z);
+      if (distToCam < 6.5 || river > 0.45) continue;
+
+      const y = getTerrainHeight(x, z);
+      const scale = 0.75 + Math.random() * 0.85;
+
+      dummy.position.set(x, y - 0.15, z);
+      dummy.rotation.set((Math.random() - 0.5) * 0.08, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.08);
+      dummy.scale.set(scale, scale * (0.9 + Math.random() * 0.3), scale);
+      dummy.updateMatrix();
+
+      trunkInstanced.setMatrixAt(placedTrees, dummy.matrix);
+      foliageInstanced.setMatrixAt(placedTrees, dummy.matrix);
+
+      // 木ごとに微妙な色相の違いを与える
+      color.setHSL(0.24 + (Math.random() - 0.5) * 0.05, 0.55, 0.42 + Math.random() * 0.15);
+      foliageInstanced.setColorAt(placedTrees, color);
+
+      placedTrees++;
+    }
+    trunkInstanced.count = placedTrees;
+    foliageInstanced.count = placedTrees;
+    scene.add(trunkInstanced);
+    scene.add(foliageInstanced);
+
+    // ==========================================
+    // 9. 18,000本の風になびく草シェーダー (InstancedMesh)
+    // ==========================================
+    const bladeGeo = new THREE.PlaneGeometry(0.11, 0.85, 1, 4);
+    bladeGeo.translate(0, 0.425, 0);
+    // 先端を細く尖らせる
+    const bPos = bladeGeo.attributes.position;
+    for (let i = 0; i < bPos.count; i++) {
+      const yRatio = bPos.getY(i) / 0.85;
+      bPos.setX(i, bPos.getX(i) * (1.0 - yRatio * 0.88));
+    }
+    bladeGeo.computeVertexNormals();
+
+    const grassMat = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: sharedUniforms.uTime,
+        uWindStrength: sharedUniforms.uWindStrength,
+        uSunDirection: sharedUniforms.uSunDirection,
+        uSunColor: sharedUniforms.uSunColor,
+        uFogColor: { value: fog.color },
+        uFogDensity: { value: fog.density }
+      },
+      vertexShader: `
+        uniform float uTime;
+        uniform float uWindStrength;
+        varying float vHeightRatio;
+        varying vec3 vWorldPos;
+        varying float vFogDepth;
+
+        void main() {
+          vHeightRatio = clamp(position.y / 0.85, 0.0, 1.0);
+          vec3 pos = position;
+
+          vec4 worldBase = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+
+          // 風の波（パーリン風の三角関数合成）
+          float windWave = sin(uTime * 2.2 + worldBase.x * 0.25 + worldBase.z * 0.2)
+                         + cos(uTime * 3.5 + worldBase.x * 0.6 - worldBase.z * 0.4) * 0.45;
+          float bend = pow(vHeightRatio, 1.8) * 0.35 * uWindStrength;
+
+          pos.x += windWave * bend;
+          pos.z += cos(uTime * 1.9 + worldBase.z * 0.3) * bend * 0.7;
+
+          vec4 worldPos = modelMatrix * instanceMatrix * vec4(pos, 1.0);
+          vWorldPos = worldPos.xyz;
+
+          vec4 mvPosition = viewMatrix * worldPos;
+          vFogDepth = -mvPosition.z;
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uSunDirection;
+        uniform vec3 uSunColor;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        varying float vHeightRatio;
+        varying vec3 vWorldPos;
+        varying float vFogDepth;
+
+        void main() {
+          vec3 rootCol = vec3(0.04, 0.10, 0.03);
+          vec3 tipCol = vec3(0.24, 0.44, 0.11);
+
+          // 場所による草の色のゆらぎ
+          float patchNoise = sin(vWorldPos.x * 0.2) * cos(vWorldPos.z * 0.2) * 0.5 + 0.5;
+          tipCol = mix(tipCol, vec3(0.35, 0.42, 0.12), patchNoise * 0.4);
+
+          vec3 col = mix(rootCol, tipCol, pow(vHeightRatio, 0.85));
+
+          // 太陽光の半透明な輝き
+          float sunHighlight = max(dot(normalize(uSunDirection), vec3(0.0, 1.0, 0.0)), 0.1);
+          col += uSunColor * pow(vHeightRatio, 2.2) * sunHighlight * 0.22;
+
+          // フォグ適用
+          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+          col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+          gl_FragColor = vec4(col, 1.0);
         }
       `
     });
 
-    const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
-    scene.add(terrainMesh);
+    const grassCount = 18000;
+    const grassInstanced = new THREE.InstancedMesh(bladeGeo, grassMat, grassCount);
+    let placedGrass = 0;
 
-    // =========================================================================
-    // 6. UIコントロールとカメラプリセット
-    // =========================================================================
+    for (let i = 0; i < grassCount * 1.5 && placedGrass < grassCount; i++) {
+      const x = (Math.random() - 0.5) * 120;
+      const z = (Math.random() - 0.5) * 120;
+      const river = getRiverFactor(x, z);
+      if (river > 0.65) continue; // 水面下には生やさない
+
+      const y = getTerrainHeight(x, z);
+      const scale = 0.6 + Math.random() * 0.9;
+
+      dummy.position.set(x, y - 0.05, z);
+      dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
+      dummy.scale.set(scale, scale * (0.8 + Math.random() * 0.6), scale);
+      dummy.updateMatrix();
+      grassInstanced.setMatrixAt(placedGrass, dummy.matrix);
+      placedGrass++;
+    }
+    grassInstanced.count = placedGrass;
+    scene.add(grassInstanced);
+
+    // ==========================================
+    // 10. 苔むした岩の配置 (InstancedMesh)
+    // ==========================================
+    const rockGeo = new THREE.DodecahedronGeometry(1.0, 1);
+    const rPos = rockGeo.attributes.position;
+    const rv = new THREE.Vector3();
+    for (let i = 0; i < rPos.count; i++) {
+      rv.fromBufferAttribute(rPos, i);
+      const n = 0.75 + 0.35 * noise2D(rv.x * 2.5 + 3.0, rv.z * 2.5 + 7.0);
+      rv.multiplyScalar(n);
+      rv.y *= 0.65;
+      rPos.setXYZ(i, rv.x, rv.y, rv.z);
+    }
+    rockGeo.computeVertexNormals();
+
+    const rockMat = new THREE.MeshStandardMaterial({
+      color: 0x4a4d4a,
+      roughness: 0.85,
+      metalness: 0.05
+    });
+    rockMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vRockNormal;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvRockNormal = objectNormal;`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vRockNormal;`)
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          float topMoss = smoothstep(0.35, 0.85, vRockNormal.y);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.24, 0.07), topMoss * 0.85);`
+        );
+    };
+
+    const rockCount = 110;
+    const rockInstanced = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
+    rockInstanced.castShadow = true;
+    rockInstanced.receiveShadow = true;
+
+    for (let i = 0; i < rockCount; i++) {
+      const x = (Math.random() - 0.5) * 110;
+      const z = (Math.random() - 0.5) * 110;
+      const y = getTerrainHeight(x, z);
+      const s = 0.4 + Math.random() * 1.4;
+      dummy.position.set(x, y + s * 0.15, z);
+      dummy.rotation.set(Math.random() * 0.4, Math.random() * Math.PI * 2, Math.random() * 0.4);
+      dummy.scale.set(s * 1.2, s * 0.8, s);
+      dummy.updateMatrix();
+      rockInstanced.setMatrixAt(i, dummy.matrix);
+    }
+    scene.add(rockInstanced);
+
+    // ==========================================
+    // 11. 空気中を舞う光粒・花粉パーティクル
+    // ==========================================
+    const particleCount = 900;
+    const particleGeo = new THREE.BufferGeometry();
+    const pPositions = new Float32Array(particleCount * 3);
+    const pPhases = new Float32Array(particleCount);
+
+    for (let i = 0; i < particleCount; i++) {
+      pPositions[i * 3] = (Math.random() - 0.5) * 70;
+      pPositions[i * 3 + 1] = Math.random() * 12;
+      pPositions[i * 3 + 2] = (Math.random() - 0.5) * 70;
+      pPhases[i] = Math.random() * Math.PI * 2;
+    }
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+    particleGeo.setAttribute('aPhase', new THREE.BufferAttribute(pPhases, 1));
+
+    const particleMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: sharedUniforms.uTime,
+        uSunColor: sharedUniforms.uSunColor
+      },
+      vertexShader: `
+        attribute float aPhase;
+        uniform float uTime;
+        varying float vAlpha;
+        void main() {
+          vec3 pos = position;
+          pos.y += sin(uTime * 0.5 + aPhase) * 0.8;
+          pos.x += cos(uTime * 0.35 + aPhase * 1.3) * 1.2;
+          pos.z += sin(uTime * 0.4 + aPhase * 0.7) * 1.2;
+
+          vec4 mvPosition = viewMatrix * vec4(pos, 1.0);
+          gl_PointSize = clamp(18.0 / -mvPosition.z, 1.0, 4.5);
+          vAlpha = 0.35 + 0.35 * sin(uTime * 1.5 + aPhase * 3.0);
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uSunColor;
+        varying float vAlpha;
+        void main() {
+          float dist = length(gl_PointCoord - vec2(0.5));
+          if (dist > 0.5) discard;
+          float soft = smoothstep(0.5, 0.05, dist);
+          gl_FragColor = vec4(uSunColor, soft * vAlpha);
+        }
+      `
+    });
+    const particles = new THREE.Points(particleGeo, particleMat);
+    scene.add(particles);
+
+    // ==========================================
+    // 12. ポストプロセス (木漏れ日ブルーム + 色調補正)
+    // ==========================================
+    const composer = new EffectComposer(renderer);
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.32, // strength
+      0.65, // radius
+      0.85  // threshold
+    );
+    composer.addPass(bloomPass);
+
+    const outputPass = new OutputPass();
+    composer.addPass(outputPass);
+
+    // ==========================================
+    // 13. 太陽・時間帯の動的更新 & UI連携
+    // ==========================================
     const sunSlider = document.getElementById('sun-elevation');
-    const sunVal = document.getElementById('sun-val');
-    function updateSun() {
+    const windSlider = document.getElementById('wind-strength');
+    const fogSlider = document.getElementById('fog-density');
+
+    const valSun = document.getElementById('val-sun');
+    const valWind = document.getElementById('val-wind');
+    const valFog = document.getElementById('val-fog');
+
+    function updateEnvironment() {
       const deg = parseFloat(sunSlider.value);
       const rad = THREE.MathUtils.degToRad(deg);
-      const azimuth = THREE.MathUtils.degToRad(-125); // 南西〜西からの斜光で山脈の陰影を強調
-      uniforms.uSunDir.value.set(
+      const azimuth = THREE.MathUtils.degToRad(-145);
+
+      const sunDir = new THREE.Vector3(
         Math.cos(rad) * Math.cos(azimuth),
         Math.sin(rad),
         Math.cos(rad) * Math.sin(azimuth)
       ).normalize();
 
-      let label = `${deg}°`;
-      if (deg < 5) label += ' (トワイライト)';
-      else if (deg < 25) label += ' (朝夕の斜光)';
-      else if (deg < 55) label += ' (午前/午後)';
-      else label += ' (正午)';
-      sunVal.textContent = label;
+      sharedUniforms.uSunDirection.value.copy(sunDir);
+      sunLight.position.copy(sunDir).multiplyScalar(75);
+
+      // 太陽高度に応じた大気と光の色変化
+      const t = Math.min(Math.max((deg - 2) / 45, 0), 1);
+      const lowSun = new THREE.Color(0xff8c42);
+      const highSun = new THREE.Color(0xfff5e4);
+      const currentSunCol = lowSun.clone().lerp(highSun, Math.pow(t, 0.6));
+
+      const lowHorizon = new THREE.Color(0xdba888);
+      const highHorizon = new THREE.Color(0xcfe3dc);
+      const currentHorizon = lowHorizon.clone().lerp(highHorizon, Math.pow(t, 0.65));
+
+      const lowTop = new THREE.Color(0x1e2942);
+      const highTop = new THREE.Color(0x28568a);
+      const currentTop = lowTop.clone().lerp(highTop, t);
+
+      sharedUniforms.uSunColor.value.copy(currentSunCol);
+      sharedUniforms.uSkyHorizonColor.value.copy(currentHorizon);
+      sharedUniforms.uSkyTopColor.value.copy(currentTop);
+
+      sunLight.color.copy(currentSunCol);
+      sunLight.intensity = 1.6 + t * 2.2;
+      fog.color.copy(currentHorizon);
+      waterMat.uniforms.uFogColor.value.copy(currentHorizon);
+      grassMat.uniforms.uFogColor.value.copy(currentHorizon);
+
+      let labelTime = '昼下がり';
+      if (deg < 10) labelTime = '夜明け・夕暮れ';
+      else if (deg < 25) labelTime = '朝霧';
+      valSun.textContent = `${labelTime} (${deg}°)`;
     }
-    sunSlider.addEventListener('input', updateSun);
-    updateSun();
 
-    const exagSlider = document.getElementById('height-exag');
-    const exagVal = document.getElementById('exag-val');
-    exagSlider.addEventListener('input', () => {
-      const v = parseFloat(exagSlider.value);
-      uniforms.uExaggeration.value = v;
-      exagVal.textContent = `${v.toFixed(1)}x`;
+    sunSlider.addEventListener('input', updateEnvironment);
+
+    windSlider.addEventListener('input', () => {
+      const v = parseFloat(windSlider.value);
+      sharedUniforms.uWindStrength.value = v;
+      valWind.textContent = v.toFixed(1);
     });
 
-    const snowSlider = document.getElementById('snow-line');
-    const snowVal = document.getElementById('snow-val');
-    snowSlider.addEventListener('input', () => {
-      const v = parseFloat(snowSlider.value);
-      uniforms.uSnowLine.value = v;
-      snowVal.textContent = `${v.toLocaleString()}m`;
+    fogSlider.addEventListener('input', () => {
+      const v = parseFloat(fogSlider.value);
+      fog.density = v;
+      waterMat.uniforms.uFogDensity.value = v;
+      grassMat.uniforms.uFogDensity.value = v;
+      valFog.textContent = v.toFixed(3);
     });
 
-    // カメラプリセットアニメーション
-    const presets = {
-      japan:    { pos: new THREE.Vector3(18, 42, 55),   target: new THREE.Vector3(0, 0, 2) },
-      fuji:     { pos: new THREE.Vector3(5.5, 6.5, 14.5), target: new THREE.Vector3(1.8, 1.2, 4.2) },
-      hokkaido: { pos: new THREE.Vector3(24, 11, -14),  target: new THREE.Vector3(14, 0.8, -24) },
-      kyushu:   { pos: new THREE.Vector3(-24, 12, 30),  target: new THREE.Vector3(-15, 0.5, 18) }
-    };
+    updateEnvironment();
 
-    let targetCamPos = null;
-    let targetLookAt = null;
+    // ローディング画面をフェードアウト
+    setTimeout(() => {
+      const loader = document.getElementById('loading');
+      loader.style.opacity = '0';
+      setTimeout(() => loader.remove(), 800);
+    }, 300);
 
-    document.querySelectorAll('button[data-cam]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const p = presets[btn.dataset.cam];
-        if (p) {
-          targetCamPos = p.pos.clone();
-          targetLookAt = p.target.clone();
-        }
-      });
-    });
+    // ==========================================
+    // 14. メインアニメーションループ
+    // ==========================================
+    const clock = new THREE.Clock();
 
-    // ユーザーが手動操作したらカメラ補間を解除
-    controls.addEventListener('start', () => {
-      targetCamPos = null;
-      targetLookAt = null;
-    });
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+      sharedUniforms.uTime.value = elapsed;
 
-    // =========================================================================
-    // 7. リサイズ＆アニメーションループ
-    // =========================================================================
+      controls.update();
+      composer.render();
+    }
+
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    const clock = new THREE.Clock();
-    function animate() {
-      requestAnimationFrame(animate);
-      const elapsed = clock.getElapsedTime();
-      uniforms.uTime.value = elapsed;
-
-      if (targetCamPos && targetLookAt) {
-        camera.position.lerp(targetCamPos, 0.06);
-        controls.target.lerp(targetLookAt, 0.06);
-        if (camera.position.distanceTo(targetCamPos) < 0.05) {
-          targetCamPos = null;
-          targetLookAt = null;
-        }
-      }
-
-      controls.update();
-      renderer.render(scene, camera);
-    }
-
-    // 起動
-    loadGSIElevationTiles();
     animate();
   </script>
 </body>
